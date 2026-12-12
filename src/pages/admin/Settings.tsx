@@ -4,7 +4,7 @@
  * refreshed right after saving so the new logo shows at once.
  */
 import { useEffect, useState } from 'react'
-import { publicImageUrl } from '../../lib/supabase'
+import { publicImageUrl } from '../../lib/publicApi'
 import { uploadLogo } from '../../lib/uploadImage'
 import { errorMessage } from '../../lib/errors'
 import { fetchSettings, removeImageFiles, saveSettings } from '../../lib/adminData'

@@ -33,8 +33,11 @@ Perintah lain:
 ```
 src/
   content/        teks situs dan admin (bahasa Indonesia)
-  lib/            logika tanpa tampilan: supabase, events, images, uploadImage,
-                  adminData, eventProblems, errors
+  lib/            logika tanpa tampilan:
+                  publicApi (situs membaca Supabase lewat fetch biasa),
+                  supabase (library Supabase, hanya untuk admin),
+                  queries (nama tabel/bucket dan URL baca publik), env,
+                  events, images, uploadImage, adminData, eventProblems, errors
   hooks/          pengambil data dan state: usePublicEvents, usePublicEvent,
                   useAdminEvents, useSiteSettings, useAuth, usePageMeta
   components/
@@ -99,3 +102,10 @@ Kalau penggantian nama ini tetap mau dilakukan, caranya satu paket: merge, jalan
 ## Catatan lain
 
 - **`.env` memang masuk git.** Isinya hanya URL dan anon key, yang memang publik karena ikut terkirim ke browser. Kalau mau dikeluarkan dari git, isi dulu variabel `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` di pengaturan build Cloudflare. Tanpa itu, build di Cloudflare akan gagal.
+
+## Kecepatan (tahap 1)
+
+- Halaman admin dimuat terpisah (`React.lazy` di `App.tsx`). Pengunjung tidak lagi mengunduh kode admin maupun library Supabase: kode awal turun dari 164 KB menjadi 93 KB (gzip).
+- Situs publik membaca Supabase lewat `lib/publicApi.ts` dengan `fetch` biasa. Admin tetap memakai library Supabase.
+- `vite.config.ts` menambahkan `<link rel="preload">` untuk daftar event dan pengaturan situs. Kedua data itu sudah diunduh sementara kode situs masih dimuat. URL-nya dibuat oleh fungsi yang sama di `lib/queries.ts`, jadi hasil preload terpakai, bukan diunduh dua kali.
+- Halaman detail memakai daftar event yang sama, jadi berpindah dari Beranda ke detail tidak butuh permintaan baru.
