@@ -125,7 +125,7 @@ export const admin = {
     priceMax: 'Sampai (opsional)',
     priceMaxError: 'Lebih kecil dari harga awal',
     departure: 'Jam berangkat',
-    departurePh: 'mis. 14.00 WIB',
+    departurePh: '14.00',
     routeFull: 'Penuh',
     removeRoute: (n: number) => `Hapus titik jemput ${n}`,
     moveUp: (n: number) => `Naikkan titik jemput ${n}`,

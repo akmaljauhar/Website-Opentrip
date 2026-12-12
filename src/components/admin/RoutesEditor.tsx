@@ -47,7 +47,7 @@ export default function RoutesEditor({ routes, onChange, cities, showDetails }: 
   }
 
   const cols = showDetails
-    ? 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_auto_auto]'
+    ? 'md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.5fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.6fr)_auto_auto]'
     : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_auto]'
 
   return (
