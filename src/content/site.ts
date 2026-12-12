@@ -1,107 +1,65 @@
 /**
- * site.ts — every piece of fixed public copy on the Citravel site.
- * Components read their words from here; event data (titles, dates, prices,
- * routes) comes from Supabase. Keep claims factual: no numbers or reviews
- * that are not real.
+ * site.ts — the public copy in the visitor's language (Indonesian or English).
+ *
+ * `site` always reads from the current language, so components keep writing
+ * `site.home.title`. The choice is remembered in localStorage. Admin pages
+ * are always Indonesian. App.tsx re-renders the whole page when it changes.
  */
+import { useSyncExternalStore } from 'react'
+import { id, type SiteCopy } from './site.id'
+import { en } from './site.en'
 
-export const site = {
-  name: 'Citravel',
-  locale: 'id-ID',
-  timeZone: 'Asia/Jakarta',
+export type Language = 'id' | 'en'
+export type { SiteCopy }
 
-  meta: {
-    title: 'Citravel — Open trip konser ke Jakarta',
-    description:
-      'Open trip konser ke Jakarta dengan titik jemput di Jabodetabek. Pilih konser, pilih titik jemput, daftar lewat formulir.',
-  },
+export const LANGUAGES: { code: Language; label: string; name: string }[] = [
+  { code: 'id', label: 'ID', name: 'Bahasa Indonesia' },
+  { code: 'en', label: 'EN', name: 'English' },
+]
 
-  nav: [
-    { to: '/', label: 'Beranda' },
-    { to: '/events', label: 'Jadwal' },
-    { to: '/past-events', label: 'Trip sebelumnya' },
-  ],
-  navContactLabel: 'Chat admin',
-  navLabel: 'Utama',
-  menuOpenLabel: 'Buka menu',
-  menuCloseLabel: 'Tutup menu',
-  homeLinkLabel: 'Citravel, ke beranda',
+const STORAGE_KEY = 'citravel-language'
+const copies: Record<Language, SiteCopy> = { id, en }
+const listeners = new Set<() => void>()
 
-  home: {
-    title: 'Berangkat konser bareng, dari kotamu.',
-    titleLead: 'Berangkat konser bareng,',
-    titleAccent: 'dari kotamu.',
-    intro: 'Open trip ke konser di Jakarta, dengan titik jemput di Jabodetabek.',
-    citiesChip: (n: number) => `Jemput dari ${n} kota`,
-    tripsChip: (n: number) => `${n} jadwal konser`,
-    priceChip: (p: string) => `Mulai ${p}`,
-    cities: (n: number) => `${n} kota`,
-    factsLabel: 'Sekilas',
-    priceFrom: (price: string) => `mulai ${price}`,
-    nearestBadge: 'Paling dekat',
-    nearestCta: 'Lihat rute & daftar',
-    upcomingHeading: 'Jadwal trip',
-    allUpcoming: 'Lihat semua jadwal',
-    pastHeading: 'Trip sebelumnya',
-    allPast: 'Lihat semua',
-    noUpcoming: 'Belum ada jadwal trip baru. Ikuti Instagram Citravel untuk info berikutnya.',
-  },
+function readStored(): Language {
+  try {
+    return localStorage.getItem(STORAGE_KEY) === 'en' ? 'en' : 'id'
+  } catch {
+    return 'id'
+  }
+}
 
-  howTo: {
-    heading: 'Cara ikut trip',
-    steps: [
-      'Pilih konser dan titik jemput terdekat.',
-      'Isi formulir pendaftaran (Google Form).',
-      'Ada pertanyaan? Chat admin di WhatsApp.',
-    ],
-    cta: 'Chat admin di WhatsApp',
-  },
+let chosen: Language = readStored()
 
-  events: {
-    title: 'Jadwal trip',
-    intro: 'Semua open trip konser yang masih bisa didaftar, diurutkan dari yang paling dekat.',
-    empty: 'Belum ada jadwal trip baru.',
-  },
+const isAdminPage = () => window.location.pathname.startsWith('/admin')
 
-  past: {
-    title: 'Trip sebelumnya',
-    intro: 'Konser yang sudah kami datangi bareng peserta.',
-    empty: 'Belum ada trip sebelumnya.',
-    photos: (n: number) => `${n} foto`,
-  },
+/** The language pages are shown in right now (admin is always Indonesian). */
+export function currentLanguage(): Language {
+  return isAdminPage() ? 'id' : chosen
+}
 
-  detail: {
-    back: 'Semua jadwal',
-    backPast: 'Trip sebelumnya',
-    date: 'Tanggal',
-    priceFrom: 'Harga mulai',
-    venue: 'Venue',
-    about: 'Tentang trip ini',
-    pickup: 'Pilih titik jemput',
-    cityPickerLabel: 'Kota',
-    pickupPast: 'Titik jemput',
-    priceFromShort: 'mulai',
-    register: 'Daftar sekarang',
-    registerNote: 'Formulir pendaftaran dibuka di tab baru.',
-    documentation: 'Dokumentasi',
-    includes: 'Sudah termasuk',
-    notes: 'Catatan penting',
-    deadline: 'Daftar sampai',
-    full: 'Slot penuh',
-    fullBody: 'Slot trip ini sudah penuh. Chat admin untuk info daftar tunggu.',
-    closed: 'Pendaftaran ditutup',
-    closedBody: 'Pendaftaran untuk trip ini sudah ditutup.',
-    departs: 'berangkat',
-    routeFull: 'Penuh',
-    pastNotice: 'Trip ini sudah selesai.',
-    notFoundTitle: 'Event tidak ditemukan',
-    notFoundBody: 'Mungkin tautannya salah atau event sudah dihapus.',
-  },
+export function setLanguage(language: Language) {
+  chosen = language
+  try {
+    localStorage.setItem(STORAGE_KEY, language)
+  } catch {
+    // Private mode: the choice lasts for this visit only.
+  }
+  listeners.forEach((notify) => notify())
+}
 
-  footer: {
-    areaLabel: 'Kontak',
-    rights: 'Citravel',
-  },
+/** The chosen language; re-renders the caller when it changes. */
+export function useLanguage(): Language {
+  return useSyncExternalStore(
+    (notify) => {
+      listeners.add(notify)
+      return () => listeners.delete(notify)
+    },
+    () => chosen
+  )
+}
 
-  imageFallbackLabel: 'Citravel',
-} as const
+/** Public copy that follows the current language. */
+export const site: SiteCopy = new Proxy({} as SiteCopy, {
+  get: (_, key) => copies[currentLanguage()][key as keyof SiteCopy],
+})
