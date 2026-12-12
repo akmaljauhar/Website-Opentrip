@@ -24,7 +24,7 @@ export default function Navbar() {
     }`
 
   return (
-    <header className="sticky top-0 z-50 px-3 pt-4 md:px-5 md:pt-5">
+    <header className="sticky top-0 z-50 px-3 pt-2.75 md:px-5 md:pt-3.25">
       <div className="glass mx-auto flex h-16 max-w-6xl items-center justify-between rounded-full pl-5 pr-2 md:pl-6">
         <Link to="/" aria-label={site.homeLinkLabel} className="flex items-center">
           <Logo className="h-9 w-auto" />
