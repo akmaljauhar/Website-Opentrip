@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
 import { getSupabaseImageUrl } from '../../lib/supabase'
 import { toWebImage } from '../../lib/imageUtils'
+import { uploadImage } from '../../lib/uploadImage'
 import type { EventDocumentation } from '../../types'
 
 interface DeleteDialogProps {
@@ -67,19 +67,8 @@ export function ImageUploader({
     setError(null)
     setUploading(true)
     try {
-      const file = await toWebImage(raw)
-      const filePath = `${eventId}/${folder}/${Date.now()}-${file.name}`
-
-      const { error } = await supabase.storage
-        .from('events')
-        .upload(filePath, file, { upsert: true })
-
-      if (error) {
-        setError(error.message)
-      } else {
-        const { data } = supabase.storage.from('events').getPublicUrl(filePath)
-        onUpload(data.publicUrl)
-      }
+      // Shrinks the image in this browser before upload (lib/uploadImage.ts).
+      onUpload(await uploadImage(raw, `${eventId}/${folder}`))
     } catch {
       setError('Failed to process image. Please try uploading a JPG or PNG.')
     }

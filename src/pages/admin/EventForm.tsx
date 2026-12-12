@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { uploadImage } from '../../lib/uploadImage'
 import slugify from 'slugify'
 import { ImageUploader, DocumentationUploader } from '../../components/admin/EventFormParts'
 import type { StagedDocFile } from '../../components/admin/EventFormParts'
@@ -173,23 +174,15 @@ export default function EventForm() {
       for (let i = 0; i < stagedDocs.length; i++) {
         const staged = stagedDocs[i]
         try {
-          const filePath = `${id}/documentation/${Date.now()}-${staged.file.name}`
-          const { error } = await supabase.storage
-            .from('events')
-            .upload(filePath, staged.file, { upsert: true })
-
-          if (error) {
-            failedStaged.push(staged)
-          } else {
-            const { data } = supabase.storage.from('events').getPublicUrl(filePath)
-            const { error: insertError } = await supabase.from('event_documentation').insert({
-              event_id: id,
-              image_url: data.publicUrl,
-              caption: staged.file.name,
-              display_order: baseOrder + i,
-            })
-            if (insertError) failedStaged.push(staged)
-          }
+          // Shrinks the photo in this browser before upload (lib/uploadImage.ts).
+          const publicUrl = await uploadImage(staged.file, `${id}/documentation`)
+          const { error: insertError } = await supabase.from('event_documentation').insert({
+            event_id: id,
+            image_url: publicUrl,
+            caption: staged.file.name,
+            display_order: baseOrder + i,
+          })
+          if (insertError) failedStaged.push(staged)
         } catch {
           failedStaged.push(staged)
         }
@@ -307,15 +300,14 @@ export default function EventForm() {
 
         <div className="bg-card rounded-xl border border-gray-100 p-4 sm:p-5">
           <h2 className="text-base font-bold text-gray-900 mb-4">Media</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {isEdit && id ? (
               <>
-                <ImageUploader eventId={id} folder="poster" currentUrl={posterUrl} onUpload={setPosterUrl} label="Poster" />
-                <ImageUploader eventId={id} folder="thumbnail" currentUrl={thumbnailUrl} onUpload={setThumbnailUrl} label="Thumbnail" />
-                <ImageUploader eventId={id} folder="banner" currentUrl={bannerUrl} onUpload={setBannerUrl} label="Banner" />
+                <ImageUploader eventId={id} folder="poster" currentUrl={posterUrl} onUpload={setPosterUrl} label="Poster (2:3, mis. 1080×1620)" />
+                <ImageUploader eventId={id} folder="thumbnail" currentUrl={thumbnailUrl} onUpload={setThumbnailUrl} label="Kartu (3:2, mis. 1200×800, opsional)" />
               </>
             ) : (
-              <p className="text-xs text-gray-400 col-span-3 bg-gray-50 p-3 rounded-lg text-center">
+              <p className="text-xs text-gray-400 col-span-2 bg-gray-50 p-3 rounded-lg text-center">
                 Save the event first, then upload media.
               </p>
             )}

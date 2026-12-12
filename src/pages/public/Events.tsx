@@ -1,39 +1,33 @@
-import { useEvents } from '../../hooks/useEvents'
-import EventCard from '../../components/public/EventCard'
+/**
+ * Events (/events) — every upcoming trip as a ticket row, nearest first.
+ */
+import { usePublicEvents } from '../../hooks/usePublicEvents'
+import EventTicket from '../../components/public/EventTicket'
+import PageHeader from '../../components/public/PageHeader'
+import { TicketSkeleton } from '../../components/public/Skeleton'
+import { site } from '../../content/site'
+import { usePageMeta } from '../../hooks/usePageMeta'
 
 export default function Events() {
-  const { events, loading } = useEvents('open')
-
+  const { upcoming, loading } = usePublicEvents()
+  usePageMeta(site.events.title, site.events.intro)
   return (
-    <div className="bg-surface min-h-screen">
-      <div className="bg-black py-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <span className="text-accent text-xs font-semibold uppercase tracking-wider">Explore</span>
-          <h1 className="text-3xl md:text-4xl font-extrabold text-white mt-0.5">Upcoming Events</h1>
-          <p className="text-white/50 mt-1.5 max-w-lg text-sm">Find your next adventure from our curated collection of events and trips.</p>
-        </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <>
+      <PageHeader title={site.events.title} intro={site.events.intro} />
+      <div className="mx-auto max-w-6xl px-5 pb-14 pt-6 md:px-8">
+        <h2 className="sr-only">{site.events.title}</h2>
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="bg-card rounded-xl h-72 animate-pulse border border-gray-100" />
-            ))}
-          </div>
-        ) : events.length === 0 ? (
-          <div className="text-center py-16 bg-card rounded-xl border border-gray-100">
-            <p className="text-gray-400 text-lg">No upcoming events at the moment.</p>
-            <p className="text-gray-400 text-sm mt-1">Check back later for new adventures!</p>
-          </div>
+          <TicketSkeleton count={5} />
+        ) : upcoming.length === 0 ? (
+          <p className="rounded-2xl border border-line bg-white p-6 text-muted">{site.events.empty}</p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {events.map((event) => (
-              <EventCard key={event.id} event={event} />
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
+            {upcoming.map((e) => (
+              <EventTicket key={e.id} event={e} />
             ))}
           </div>
         )}
       </div>
-    </div>
+    </>
   )
 }

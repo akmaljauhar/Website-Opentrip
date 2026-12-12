@@ -1,23 +1,51 @@
 @import "tailwindcss";
 
+/* Plus Jakarta Sans, self-hosted (latin subset, variable weight 200–800).
+   License: public/fonts/PlusJakartaSans-OFL.txt. Preloaded in index.html. */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('/fonts/plus-jakarta-sans-latin.woff2') format('woff2');
+}
+
+/* Citravel brand tokens. Navy and red are Citravel's own colours.
+   accent-dark (#d91f23) is the CTA red: white text on it passes WCAG AA (5.0:1),
+   the brighter accent (#f72b2f) does not (3.9:1), so it is kept for decoration only. */
 @theme {
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+
   --color-primary: #15066a;
   --color-primary-light: #1e0a8a;
   --color-primary-dark: #0f0450;
   --color-accent: #f72b2f;
   --color-accent-light: #ff4d50;
   --color-accent-dark: #d91f23;
+  --color-accent-deep: #b0151a;
   --color-surface: #f8f9fc;
   --color-card: #faf9f7;
+
+  --color-ink: #1a1a2e;
+  --color-muted: #5b5675;
+  --color-line: #e8e6f0;
+  --color-tint: #f0eef8;
+  --color-tint-strong: #e3e0f3;
+  --color-alert-bg: #fde8e8;
 }
 
 body {
   @apply antialiased;
   background-color: #faf9f7;
-  color: #1a1a1a;
+  color: #1a1a2e;
 }
 
 ::selection {
   background-color: #15066a;
   color: #ffffff;
+}
+
+:focus-visible {
+  outline: 3px solid #15066a;
+  outline-offset: 2px;
 }

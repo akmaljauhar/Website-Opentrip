@@ -1,29 +1,46 @@
-import { useEvent } from '../../hooks/useEvent'
-import { getSupabaseImageUrl } from '../../lib/supabase'
-import { Calendar, MapPin, ExternalLink, ArrowLeft } from 'lucide-react'
+/**
+ * EventDetail (/events/:slug and /past-events/:slug) — poster shown whole,
+ * a ticket card with date, starting price and venue, the description,
+ * pickup points by city, documentation photos, and a register bar that
+ * stays at the bottom of the screen on phones.
+ */
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { EventRoute } from '../../types'
+import { ArrowLeft, ExternalLink } from 'lucide-react'
+import { useEvent } from '../../hooks/useEvent'
+import { usePageMeta } from '../../hooks/usePageMeta'
+import EventImage from '../../components/public/EventImage'
+import PickupPicker from '../../components/public/PickupPicker'
+import { BlockSkeleton } from '../../components/public/Skeleton'
+import {
+  firstDate,
+  formatDateLong,
+  formatDateRange,
+  formatRupiah,
+  isPast,
+  minPrice,
+  routesByCity,
+  sortedDates,
+} from '../../lib/events'
+import { site } from '../../content/site'
 
 export default function EventDetail() {
   const { event, loading, error } = useEvent()
+  const groups = useMemo(() => routesByCity(event?.event_routes), [event])
+  const [city, setCity] = useState('')
+
+  useEffect(() => {
+    if (groups.length && !groups.some(([c]) => c === city)) setCity(groups[0][0])
+  }, [groups, city])
+
+  usePageMeta(event?.title, event ? `${event.title} · ${formatDateRange(event)}` : undefined)
 
   if (loading) {
     return (
-      <div className="bg-surface min-h-screen">
-        <div className="bg-primary py-10">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="animate-pulse space-y-3">
-              <div className="h-5 bg-white/10 rounded w-32" />
-              <div className="h-8 bg-white/10 rounded w-1/2" />
-            </div>
-          </div>
-        </div>
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="animate-pulse space-y-4">
-            <div className="bg-gray-200 rounded-xl h-64" />
-            <div className="h-5 bg-gray-200 rounded w-1/3" />
-            <div className="h-4 bg-gray-200 rounded w-3/4" />
-          </div>
+      <div className="mx-auto min-h-[150svh] max-w-6xl px-5 pt-4 md:px-8 md:pt-8" aria-busy="true">
+        <div className="h-11" />
+        <div className="grid gap-6 pb-12 pt-2 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-10 md:pt-4">
+          <BlockSkeleton ratio="2 / 3" />
         </div>
       </div>
     )
@@ -31,172 +48,145 @@ export default function EventDetail() {
 
   if (error || !event) {
     return (
-      <div className="bg-surface min-h-screen flex items-center justify-center px-4">
-        <div className="text-center">
-          <h1 className="text-5xl font-extrabold text-primary/20 mb-3">404</h1>
-          <p className="text-gray-500 mb-4">Event not found.</p>
-          <Link to="/events" className="inline-flex items-center gap-2 text-primary font-semibold hover:text-primary-light text-sm">
-            <ArrowLeft size={16} /> Back to Events
-          </Link>
-        </div>
+      <div className="mx-auto max-w-xl px-5 py-20 text-center">
+        <h1 className="text-2xl font-extrabold text-primary">{site.detail.notFoundTitle}</h1>
+        <p className="mt-2 text-muted">{site.detail.notFoundBody}</p>
+        <Link to="/events" className="mt-6 inline-flex min-h-11 items-center gap-2 font-bold text-primary">
+          <ArrowLeft size={16} aria-hidden="true" /> {site.detail.back}
+        </Link>
       </div>
     )
   }
 
-  const routesByCity: Record<string, typeof event.event_routes> = (event.event_routes || []).reduce(
-    (acc: Record<string, typeof event.event_routes>, route: typeof event.event_routes[number]) => {
-      const city = route.city || 'Other'
-      if (!acc[city]) acc[city] = []
-      acc[city].push(route)
-      return acc
-    },
-    {} as Record<string, typeof event.event_routes>
+  const past = isPast(event)
+  const dates = sortedDates(event)
+  const lowest = minPrice(event.event_routes)
+  const cityRoutes = groups.find(([c]) => c === city)?.[1]
+  const cityLowest = minPrice(cityRoutes)
+  const canRegister = !past && Boolean(event.google_form_url)
+  const docs = [...(event.event_documentation ?? [])].sort((a, b) => a.display_order - b.display_order)
+
+  const registerButton = (className: string) => (
+    <a
+      href={event.google_form_url!}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`inline-flex items-center justify-center gap-2 rounded-xl bg-accent-dark font-bold text-white hover:bg-accent-deep ${className}`}
+    >
+      {site.detail.register}
+      <ExternalLink size={16} aria-hidden="true" />
+      <span className="sr-only">({site.detail.registerNote})</span>
+    </a>
   )
 
   return (
-    <div className="bg-surface min-h-screen">
-      <div className="bg-black relative overflow-hidden">
-        <div className="absolute inset-0">
-          <div className="absolute top-0 left-1/4 w-96 h-96 bg-white/5 rounded-full blur-3xl" />
-          <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-white/5 rounded-full blur-3xl" />
-          {event.banner_url && (
-            <img
-              src={getSupabaseImageUrl(event.banner_url)}
-              alt=""
-              className="absolute inset-0 w-full h-full object-cover opacity-20"
-              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
-            />
-          )}
-          <div className="absolute inset-0 bg-[linear-gradient(to_right,black_0%,black_25%,rgba(0,0,0,0.15)_65%,transparent_100%)]" />
-        </div>
-        <div className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-          <Link to="/events" className="inline-flex items-center gap-1.5 text-white/60 hover:text-white text-xs mb-4 transition-colors">
-            <ArrowLeft size={14} /> All Events
-          </Link>
-          <h1 className="text-3xl md:text-4xl font-extrabold text-white mb-3">{event.title}</h1>
-          <div className="flex flex-wrap items-center gap-4 text-white/70 text-sm">
-            {event.event_dates?.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Calendar size={14} />
-                {event.event_dates
-                  .sort((a, b) => new Date(a.event_date).getTime() - new Date(b.event_date).getTime())
-                  .map((date, i) => (
-                    <span key={date.id}>
-                      {new Date(date.event_date).toLocaleDateString('en-US', {
-                        weekday: 'short',
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })}
-                      {i < event.event_dates.length - 1 && <span className="mx-1">·</span>}
-                    </span>
-                  ))
-                }
-              </div>
-            )}
-            {event.event_location && (
-              <div className="flex items-center gap-1.5">
-                <MapPin size={14} />
-                <span>{event.event_location}</span>
-              </div>
-            )}
-          </div>
-        </div>
+    <div className={canRegister ? 'pb-24 md:pb-0' : ''}>
+      <div className="mx-auto max-w-6xl px-5 pt-4 md:px-8 md:pt-8">
+        <Link
+          to={past ? '/past-events' : '/events'}
+          className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted hover:text-primary"
+        >
+          <ArrowLeft size={16} aria-hidden="true" /> {past ? site.detail.backPast : site.detail.back}
+        </Link>
       </div>
 
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {event.poster_url && (
-          <div className="mb-8 -mt-12 relative z-10">
-            <img
-              src={getSupabaseImageUrl(event.poster_url)}
-              alt={event.title}
-              className="w-full rounded-xl shadow-2xl border border-gray-100"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = 'https://placehold.co/800x400/15066a/ffffff?text=Citravel'
-              }}
-            />
-          </div>
-        )}
-
-        <div className="bg-card rounded-xl p-5 shadow-sm border border-gray-100 mb-5">
-          <h2 className="text-lg font-bold text-gray-900 mb-3">About This Event</h2>
-          <p className="text-gray-600 leading-relaxed text-sm whitespace-pre-wrap">{event.description}</p>
+      <div className="mx-auto grid max-w-6xl gap-6 px-5 pb-12 pt-2 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-10 md:px-8 md:pt-4">
+        <div className="md:sticky md:top-24 md:self-start">
+          <EventImage
+            path={event.poster_url || event.thumbnail_url}
+            alt={`Poster ${event.title}`}
+            ratio="2 / 3"
+            fit="contain"
+            sizes="(min-width: 1152px) 440px, (min-width: 768px) 40vw, 100vw"
+            priority
+            className="rounded-[20px]"
+          />
         </div>
 
-        {Object.keys(routesByCity).length > 0 && (
-          <div className="bg-card rounded-xl p-5 shadow-sm border border-gray-100 mb-5">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">
-              {event.status === 'past' ? 'Routes' : 'Routes & Pricing'}
-            </h2>
-            <div className="space-y-4">
-              {Object.entries(routesByCity).map(([city, routes]) => (
-                <div key={city}>
-                  <div className="flex items-center gap-2 mb-2">
-                    <MapPin size={14} className="text-primary" />
-                    <h3 className="text-sm font-bold text-primary">{city}</h3>
-                  </div>
-                  <div className="space-y-2 ml-5">
-                    {routes.map((route: EventRoute) => (
-                      <div
-                        key={route.id}
-                        className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-surface rounded-lg border border-gray-100"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div>
-                            <p className="text-xs text-gray-500">{route.meeting_point}</p>
-                          </div>
-                        </div>
-                        {event.status !== 'past' && (
-                          <div className="flex items-center gap-1.5 text-primary font-bold text-sm">
-                            IDR {route.price.toLocaleString()}
-                            {route.price_max != null && <> – {route.price_max.toLocaleString()}</>}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
+        <div className="flex min-w-0 flex-col gap-8">
+          <section className="overflow-hidden rounded-[20px] border border-line bg-white">
+            <div className="p-5 md:p-6">
+              {past && (
+                <p className="mb-2 inline-block rounded-md bg-tint px-2 py-1 text-xs font-bold text-primary">
+                  {site.detail.pastNotice}
+                </p>
+              )}
+              <h1 className="text-2xl font-extrabold leading-tight text-primary md:text-4xl">{event.title}</h1>
+            </div>
+            <dl className="grid grid-cols-2 border-t-2 border-dashed border-line">
+              <div className="border-r border-line px-5 py-3.5 md:px-6">
+                <dt className="text-xs text-muted">{site.detail.date}</dt>
+                <dd className="mt-0.5 font-bold text-ink">
+                  {dates.length > 1 ? formatDateRange(event) : firstDate(event) ? formatDateLong(firstDate(event)!) : '—'}
+                </dd>
+              </div>
+              <div className="px-5 py-3.5 md:px-6">
+                <dt className="text-xs text-muted">{site.detail.priceFrom}</dt>
+                <dd className="mt-0.5 font-bold text-ink">{lowest !== undefined && !past ? formatRupiah(lowest) : '—'}</dd>
+              </div>
+              {event.event_location && (
+                <div className="col-span-2 border-t border-line px-5 py-3.5 md:px-6">
+                  <dt className="text-xs text-muted">{site.detail.venue}</dt>
+                  <dd className="mt-0.5 font-bold text-ink">{event.event_location}</dd>
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
+              )}
+            </dl>
+            {canRegister && <div className="hidden border-t border-line p-6 md:block">{registerButton('h-13 w-full')}</div>}
+          </section>
 
-        {event.event_documentation?.length > 0 && (
-          <div className="bg-card rounded-xl p-5 shadow-sm border border-gray-100 mb-5">
-            <h2 className="text-lg font-bold text-gray-900 mb-4">Documentation</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {event.event_documentation
-                .sort((a, b) => a.display_order - b.display_order)
-                .map((doc) => (
-                  <div key={doc.id} className="aspect-square rounded-lg overflow-hidden border border-gray-100">
-                    <img
-                      src={getSupabaseImageUrl(doc.image_url)}
-                      alt={doc.caption || ''}
-                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
-                    />
-                  </div>
-                ))
-              }
-            </div>
-          </div>
-        )}
+          {event.description?.trim() && (
+            <section aria-labelledby="about">
+              <h2 id="about" className="mb-2.5 text-xl font-extrabold text-primary">
+                {site.detail.about}
+              </h2>
+              <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink">{event.description.trim()}</p>
+            </section>
+          )}
 
-        {event.google_form_url && event.status !== 'past' && (
-          <div className="bg-primary rounded-xl p-5 text-center">
-            <h3 className="text-lg font-bold text-white mb-1">Ready to Join?</h3>
-            <p className="text-white/60 text-sm mb-4">Secure your spot now!</p>
-            <a
-              href={event.google_form_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 bg-accent text-white px-6 py-2.5 rounded-full font-bold hover:bg-accent-dark transition-all duration-200 shadow-lg shadow-accent/40 text-sm"
-            >
-              Register Now
-              <ExternalLink size={16} />
-            </a>
-          </div>
-        )}
+          {groups.length > 0 && (
+            <section aria-labelledby="pickup">
+              <h2 id="pickup" className="mb-3 text-xl font-extrabold text-primary">
+                {past ? site.detail.pickupPast : site.detail.pickup}
+              </h2>
+              <PickupPicker groups={groups} city={city} onCity={setCity} showPrices={!past} />
+            </section>
+          )}
+
+          {docs.length > 0 && (
+            <section aria-labelledby="docs">
+              <h2 id="docs" className="mb-3 text-xl font-extrabold text-primary">
+                {site.detail.documentation}
+              </h2>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                {docs.map((d) => (
+                  <EventImage
+                    key={d.id}
+                    path={d.image_url}
+                    alt={`${site.detail.documentation} ${event.title}`}
+                    ratio="1 / 1"
+                    sizes="(min-width: 768px) 220px, 50vw"
+                    className="rounded-xl"
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
       </div>
+
+      {canRegister && (
+        <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-line bg-white px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 md:hidden">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs text-muted">
+              {city ? `${city} · ${site.detail.priceFromShort}` : site.detail.priceFrom}
+            </p>
+            <p className="text-lg font-extrabold text-primary">
+              {cityLowest !== undefined ? formatRupiah(cityLowest) : lowest !== undefined ? formatRupiah(lowest) : '—'}
+            </p>
+          </div>
+          {registerButton('h-13 px-6')}
+        </div>
+      )}
     </div>
   )
 }

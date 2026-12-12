@@ -1,6 +1,11 @@
+/**
+ * App — routes. Public pages share the Navbar/Footer frame; admin pages
+ * have their own layout. The favicon follows the logo set in admin.
+ */
 import { useEffect } from 'react'
 import { Routes, Route } from 'react-router-dom'
-import { supabase, getSupabaseImageUrl } from './lib/supabase'
+import { getSupabaseImageUrl } from './lib/supabase'
+import { useSiteSettings } from './hooks/useSiteSettings'
 import Navbar from './components/layout/Navbar'
 import Footer from './components/layout/Footer'
 import AdminLayout from './components/layout/AdminLayout'
@@ -18,23 +23,14 @@ import EventList from './pages/admin/EventList'
 import Settings from './pages/admin/Settings'
 
 export default function App() {
+  const { logo_url } = useSiteSettings()
   useEffect(() => {
-    const loadFavicon = async () => {
-      const { data } = await supabase
-        .from('site_settings')
-        .select('value')
-        .eq('key', 'logo_url')
-        .single()
-      if (data?.value) {
-        const url = getSupabaseImageUrl(data.value)
-        const link = document.querySelector("link[rel~='icon']") as HTMLLinkElement || document.createElement('link')
-        link.rel = 'icon'
-        link.href = url
-        document.head.appendChild(link)
-      }
-    }
-    loadFavicon()
-  }, [])
+    if (!logo_url) return
+    const link = document.querySelector<HTMLLinkElement>("link[rel~='icon']") || document.createElement('link')
+    link.rel = 'icon'
+    link.href = getSupabaseImageUrl(logo_url)
+    document.head.appendChild(link)
+  }, [logo_url])
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -46,7 +42,7 @@ export default function App() {
           element={
             <>
               <Navbar />
-              <main className="flex-1">
+              <main id="main" className="flex-1">
                 <Routes>
                   <Route path="/" element={<Home />} />
                   <Route path="/events" element={<Events />} />

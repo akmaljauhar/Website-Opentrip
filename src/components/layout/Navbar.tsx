@@ -1,77 +1,89 @@
-import { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { Menu, X, ChevronRight } from 'lucide-react'
+/**
+ * Navbar — public site header: logo, page links and a WhatsApp button
+ * on desktop; a menu button that opens the same links on phones.
+ */
+import { useEffect, useState } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Menu, X } from 'lucide-react'
 import Logo from './Logo'
+import { site } from '../../content/site'
+import { useSiteSettings, whatsappUrl } from '../../hooks/useSiteSettings'
 
 export default function Navbar() {
-  const [mobileOpen, setMobileOpen] = useState(false)
-  const location = useLocation()
-  const isAdmin = location.pathname.startsWith('/admin')
+  const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
+  const wa = whatsappUrl(useSiteSettings().social_whatsapp)
 
-  if (isAdmin) return null
+  useEffect(() => setOpen(false), [pathname])
+
+  const linkClass = ({ isActive }: { isActive: boolean }) =>
+    `rounded-lg px-3 py-2 text-[15px] font-semibold transition-colors ${
+      isActive ? 'text-primary bg-tint' : 'text-ink hover:text-primary hover:bg-tint'
+    }`
 
   return (
-    <nav className="bg-card sticky top-0 z-50 border-b border-gray-200 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between h-16 items-center">
-          <div className="flex items-center">
-            <Link to="/" className="flex items-center">
-              <Logo className="h-9 w-auto" />
-            </Link>
-          </div>
+    <header className="sticky top-0 z-50 border-b border-line bg-white">
+      <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between px-5 md:px-8">
+        <Link to="/" aria-label={site.homeLinkLabel} className="flex items-center">
+          <Logo className="h-10 w-auto" />
+        </Link>
 
-          <div className="hidden md:flex items-center gap-1">
-            {[
-              { to: '/', label: 'Home' },
-              { to: '/events', label: 'Events' },
-              { to: '/past-events', label: 'Past Events' },
-            ].map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={`px-4 py-2 rounded-full text-sm font-semibold transition-all duration-200 ${
-                  location.pathname === item.to
-                    ? 'bg-primary text-white'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </div>
-
-          <div className="md:hidden flex items-center">
-            <button
-              onClick={() => setMobileOpen(!mobileOpen)}
-              className="text-gray-700 p-2"
+        <nav aria-label="Utama" className="hidden items-center gap-2 md:flex">
+          {site.nav.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.to === '/'} className={linkClass}>
+              {item.label}
+            </NavLink>
+          ))}
+          {wa && (
+            <a
+              href={wa}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-3 rounded-xl bg-primary px-5 py-3 text-[15px] font-semibold text-white hover:bg-primary-light"
             >
-              {mobileOpen ? <X size={22} /> : <Menu size={22} />}
-            </button>
-          </div>
-        </div>
+              {site.navContactLabel}
+            </a>
+          )}
+        </nav>
+
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-controls="mobile-menu"
+          aria-label={open ? site.menuCloseLabel : site.menuOpenLabel}
+          className="flex h-11 w-11 items-center justify-center rounded-xl border border-line text-primary md:hidden"
+        >
+          {open ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+        </button>
       </div>
 
-      {mobileOpen && (
-        <div className="md:hidden border-t border-gray-200 bg-card">
-          <div className="px-4 py-4 space-y-1">
-            {[
-              { to: '/', label: 'Home' },
-              { to: '/events', label: 'Events' },
-              { to: '/past-events', label: 'Past Events' },
-            ].map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className="flex items-center justify-between py-3 px-4 text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-colors"
-                onClick={() => setMobileOpen(false)}
-              >
-                <span className="font-semibold">{item.label}</span>
-                <ChevronRight size={16} className="text-gray-400" />
-              </Link>
-            ))}
-          </div>
-        </div>
+      {open && (
+        <nav id="mobile-menu" aria-label="Utama" className="border-t border-line bg-white px-5 pb-5 pt-2 md:hidden">
+          {site.nav.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/'}
+              className={({ isActive }) =>
+                `block rounded-xl px-4 py-3.5 text-base font-semibold ${isActive ? 'bg-tint text-primary' : 'text-ink'}`
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
+          {wa && (
+            <a
+              href={wa}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 flex h-12 items-center justify-center rounded-xl bg-primary font-semibold text-white"
+            >
+              {site.navContactLabel}
+            </a>
+          )}
+        </nav>
       )}
-    </nav>
+    </header>
   )
 }
