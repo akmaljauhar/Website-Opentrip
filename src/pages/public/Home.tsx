@@ -24,7 +24,7 @@ export default function Home() {
 
   return (
     <div className="mx-auto max-w-6xl px-5 md:px-8">
-      <section className="pb-2 pt-7 md:pt-14">
+      <section className="pb-2 pt-6 md:pt-11">
         <h1 className="max-w-3xl text-[30px] font-extrabold leading-[1.15] text-primary md:text-[52px] md:leading-[1.1]">
           {site.home.title}
         </h1>
