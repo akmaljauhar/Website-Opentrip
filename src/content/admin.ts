@@ -1,0 +1,181 @@
+/**
+ * admin.ts — fixed copy for the admin pages, in Indonesian.
+ * Kept apart from the components so wording can change without touching logic.
+ */
+import type { EventStatus } from '../types'
+
+export const admin = {
+  nav: [
+    { to: '/admin', label: 'Ringkasan', exact: true },
+    { to: '/admin/events', label: 'Dibuka', exact: true },
+    { to: '/admin/events/draft', label: 'Draf', exact: true },
+    { to: '/admin/events/past', label: 'Selesai', exact: true },
+    { to: '/admin/settings', label: 'Pengaturan', exact: false },
+  ],
+  viewSite: 'Lihat situs',
+  logout: 'Keluar',
+  menuOpen: 'Buka menu admin',
+  menuClose: 'Tutup menu admin',
+  newEvent: 'Event baru',
+
+  status: {
+    draft: { label: 'Draf', hint: 'Belum tampil di situs' },
+    open: { label: 'Dibuka', hint: 'Tampil di situs dan bisa didaftar' },
+    past: { label: 'Selesai', hint: 'Tampil di Trip sebelumnya' },
+  } satisfies Record<EventStatus, { label: string; hint: string }>,
+  datePassed: 'Tanggal sudah lewat',
+
+  dashboard: {
+    title: 'Ringkasan',
+    subtitle: 'Event Citravel dan hal yang perlu dicek.',
+    attention: 'Perlu dicek',
+    attentionEmpty: 'Semua event yang dibuka sudah lengkap.',
+    recent: 'Terakhir diubah',
+    markPast: 'Tandai selesai',
+  },
+
+  list: {
+    titles: { open: 'Event dibuka', draft: 'Draf', past: 'Event selesai' } satisfies Record<EventStatus, string>,
+    subtitles: {
+      open: 'Tampil di situs dan bisa didaftar.',
+      draft: 'Masih disiapkan, belum tampil di situs.',
+      past: 'Sudah selesai, tampil di Trip sebelumnya.',
+    } satisfies Record<EventStatus, string>,
+    empty: 'Belum ada event di sini.',
+    edit: 'Ubah',
+    duplicate: 'Duplikat',
+    view: 'Lihat',
+    delete: 'Hapus',
+  },
+
+  deleteDialog: {
+    title: 'Hapus event?',
+    body: (t: string) =>
+      `"${t}" beserta tanggal, rute, poster dan foto dokumentasinya akan dihapus permanen. Ini tidak bisa dibatalkan. Kalau event hanya sudah lewat, pilih "Tandai selesai" saja.`,
+    cancel: 'Batal',
+    confirm: 'Hapus permanen',
+  },
+
+  form: {
+    titleNew: 'Event baru',
+    titleEdit: 'Ubah event',
+    titleDuplicate: 'Duplikat event',
+    unsaved: 'Ada perubahan yang belum disimpan. Tinggalkan halaman ini?',
+    save: 'Simpan',
+    saving: 'Menyimpan…',
+    saved: 'Tersimpan.',
+    cancel: 'Batal',
+    viewOnSite: 'Lihat di situs',
+    errorsTitle: 'Belum bisa disimpan:',
+    detailsMissing:
+      'Kolom tambahan (nama artis, batas daftar, slot penuh, sudah termasuk, catatan, jam berangkat) muncul setelah SQL 005 dijalankan di Supabase.',
+
+    basic: 'Info dasar',
+    eventTitle: 'Judul event',
+    eventTitlePh: 'mis. Open Trip Konser BIGBANG Jakarta',
+    artist: 'Nama artis (untuk kartu)',
+    artistPh: 'mis. BIGBANG',
+    artistHint: 'Kosongkan untuk memakai judul tanpa "Open Trip Konser" dan "Jakarta".',
+    slug: 'Alamat link',
+    slugHint: (url: string) => `Link event: ${url}. Mengubahnya membuat link lama yang sudah dibagikan tidak berlaku.`,
+    venue: 'Venue',
+    venuePh: 'mis. Jakarta International Stadium',
+    description: 'Deskripsi',
+    descriptionHint: 'Baris baru akan tampil sebagai baris baru di situs.',
+    statusLabel: 'Status',
+
+    media: 'Gambar',
+    poster: 'Poster (2:3, mis. 1080×1620)',
+    card: 'Gambar kartu (3:2, mis. 1200×800) — opsional, kosong = pakai poster',
+    imageNote: 'File besar boleh; otomatis diperkecil sebelum diupload. Perubahan gambar berlaku setelah klik Simpan.',
+    upload: 'Pilih gambar',
+    change: 'Ganti',
+    remove: 'Lepas',
+    uploading: 'Mengupload…',
+    notSavedYet: 'Belum disimpan',
+
+    dates: 'Tanggal konser',
+    addDate: 'Tambah tanggal',
+    removeDate: (n: number) => `Hapus tanggal ${n}`,
+
+    registration: 'Pendaftaran',
+    formUrl: 'Link Google Form',
+    deadline: 'Batas pendaftaran (opsional)',
+    deadlineHint: 'Setelah tanggal ini tombol daftar tertutup.',
+    full: 'Slot sudah penuh',
+    fullHint: 'Tombol daftar diganti tulisan "Penuh".',
+
+    includes: 'Sudah termasuk',
+    includesHint: 'Satu baris satu poin, mis. "Mobil pribadi".',
+    notes: 'Catatan penting (opsional)',
+    notesHint: 'mis. harga belum termasuk tiket konser, aturan DP atau pembatalan.',
+
+    routes: 'Titik jemput & harga',
+    routesHint: 'Satu baris per titik jemput. Kota yang sama dikelompokkan otomatis di situs.',
+    addRoute: 'Tambah titik jemput',
+    copyRoutes: 'Salin dari event lain',
+    copyRoutesPick: 'Pilih event sumber',
+    copyRoutesApply: 'Salin rute',
+    copyRoutesConfirm: (n: number, t: string) => `Ganti rute sekarang dengan ${n} rute dari "${t}"?`,
+    city: 'Kota',
+    cityPh: 'mis. Jakarta',
+    meetingPoint: 'Titik jemput',
+    meetingPointPh: 'mis. Pasar Senen',
+    price: 'Harga (Rp)',
+    priceMax: 'Sampai (opsional)',
+    priceMaxError: 'Lebih kecil dari harga awal',
+    departure: 'Jam berangkat',
+    departurePh: 'mis. 14.00 WIB',
+    routeFull: 'Penuh',
+    removeRoute: (n: number) => `Hapus titik jemput ${n}`,
+    moveUp: (n: number) => `Naikkan titik jemput ${n}`,
+
+    documentation: 'Foto dokumentasi',
+    documentationHint: 'Untuk trip yang sudah selesai. Foto dari HP boleh langsung dipilih.',
+    addPhotos: 'Tambah foto',
+    removePhoto: (n: number) => `Hapus foto ${n}`,
+    newPhoto: 'Baru',
+
+    validation: {
+      title: 'Judul event wajib diisi.',
+      slug: 'Alamat link wajib diisi (huruf kecil, angka, tanda -).',
+      slugTaken: 'Alamat link sudah dipakai event lain.',
+      date: 'Isi minimal satu tanggal konser.',
+      formUrl: 'Event yang dibuka perlu link Google Form.',
+      poster: 'Event yang dibuka perlu poster.',
+      route: 'Isi minimal satu titik jemput dengan harga.',
+      priceRange: (c: string) => `Harga "sampai" di ${c} lebih kecil dari harga awal.`,
+    },
+  },
+
+  settings: {
+    title: 'Pengaturan',
+    subtitle: 'Logo, kontak dan media sosial yang tampil di situs.',
+    logo: 'Logo',
+    logoHint: 'PNG dengan latar transparan paling bagus.',
+    contact: 'Kontak',
+    email: 'Email (opsional)',
+    phone: 'Nomor telepon',
+    phonePh: 'mis. 0812 3456 7890',
+    address: 'Alamat / kota',
+    addressPh: 'mis. BSD, Tangerang Selatan',
+    social: 'Media sosial',
+    instagram: 'Instagram (link atau @username)',
+    tiktok: 'TikTok (link atau @username)',
+    whatsapp: 'Nomor WhatsApp',
+    whatsappHint: 'Dipakai untuk tombol "Chat admin" di situs.',
+    save: 'Simpan',
+    saved: 'Tersimpan.',
+  },
+
+  login: {
+    title: 'Masuk admin',
+    email: 'Email',
+    password: 'Password',
+    submit: 'Masuk',
+    submitting: 'Masuk…',
+    wrong: 'Email atau password salah.',
+    failed: 'Gagal masuk. Cek koneksi lalu coba lagi.',
+    back: 'Kembali ke situs',
+  },
+} as const

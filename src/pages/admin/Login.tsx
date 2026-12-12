@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
+import { Link } from 'react-router-dom'
 import Logo from '../../components/layout/Logo'
+import { admin } from '../../content/admin'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -19,7 +21,8 @@ export default function Login() {
       await login(email, password)
       navigate('/admin')
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Login failed')
+      const msg = err instanceof Error ? err.message : ''
+      setError(/invalid|credentials/i.test(msg) ? admin.login.wrong : admin.login.failed)
     } finally {
       setLoading(false)
     }
@@ -130,11 +133,11 @@ export default function Login() {
 
         <div className="hidden lg:block max-w-sm self-start w-full relative z-10">
           <div className="w-10 h-px bg-accent mb-6" />
-          <p className="text-white/70 text-lg leading-relaxed font-light">
-            Manage events, registrations, and trips from a single dashboard.
+          <p className="text-white/80 text-lg leading-relaxed">
+            Kelola jadwal, titik jemput dan foto trip dari satu tempat.
           </p>
         </div>
-        <p className="hidden lg:block absolute bottom-12 z-10 text-white/30 text-xs tracking-wide">
+        <p className="hidden lg:block absolute bottom-12 z-10 text-white/70 text-xs tracking-wide">
           &copy; {new Date().getFullYear()} Citravel
         </p>
       </div>
@@ -144,64 +147,61 @@ export default function Login() {
           <Logo className="h-11 w-auto" />
         </div>
         <div className="w-full max-w-sm">
-          <p className="text-accent text-[11px] font-semibold uppercase tracking-[0.2em] mb-3">
-            Admin Access
-          </p>
-          <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">
-            Welcome back
+          <h1 className="mb-8 text-2xl font-extrabold tracking-tight text-ink">
+            {admin.login.title}
           </h1>
-          <p className="text-gray-400 text-sm mt-1.5 mb-9">
-            Sign in to continue to your dashboard.
-          </p>
 
           <form onSubmit={handleSubmit} className="space-y-5">
             {error && (
-              <div className="bg-red-50 border-l-2 border-red-500 text-red-700 text-sm px-4 py-3">
+              <div role="alert" className="bg-alert-bg border-l-2 border-accent-dark text-accent-deep text-sm px-4 py-3">
                 {error}
               </div>
             )}
             <div>
               <label
                 htmlFor="email"
-                className="block text-[11px] font-medium text-gray-500 uppercase tracking-wider mb-2"
+                className="block text-[13px] font-semibold text-ink mb-1.5"
               >
-                Email
+                {admin.login.email}
               </label>
               <input
                 id="email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-0 py-2.5 bg-transparent border-0 border-b border-gray-200 text-gray-900 placeholder-gray-300 focus:outline-none focus:border-primary transition-colors text-sm"
-                placeholder="admin@citravel.com"
+                className="w-full px-0 py-2.5 bg-transparent border-0 border-b border-muted/50 text-ink text-[15px] focus:outline-none focus:border-primary transition-colors"
+                autoComplete="username"
                 required
               />
             </div>
             <div>
               <label
                 htmlFor="password"
-                className="block text-[11px] font-medium text-gray-500 uppercase tracking-wider mb-2"
+                className="block text-[13px] font-semibold text-ink mb-1.5"
               >
-                Password
+                {admin.login.password}
               </label>
               <input
                 id="password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-0 py-2.5 bg-transparent border-0 border-b border-gray-200 text-gray-900 placeholder-gray-300 focus:outline-none focus:border-primary transition-colors text-sm"
-                placeholder="••••••••"
+                className="w-full px-0 py-2.5 bg-transparent border-0 border-b border-muted/50 text-ink text-[15px] focus:outline-none focus:border-primary transition-colors"
+                autoComplete="current-password"
                 required
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-primary text-white py-3 font-medium text-sm tracking-wide hover:bg-primary-dark transition-colors disabled:opacity-50 mt-2"
+              className="w-full min-h-12 rounded-xl bg-primary text-white font-bold text-[15px] hover:bg-primary-dark transition-colors disabled:opacity-50 mt-2"
             >
-              {loading ? 'Signing in…' : 'Sign In'}
+              {loading ? admin.login.submitting : admin.login.submit}
             </button>
           </form>
+          <Link to="/" className="mt-6 inline-block text-sm font-semibold text-primary hover:underline">
+            ← {admin.login.back}
+          </Link>
         </div>
       </div>
     </div>

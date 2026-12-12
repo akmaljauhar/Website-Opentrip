@@ -1,482 +1,433 @@
-import { useState, useEffect, useRef } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
-import { uploadImage } from '../../lib/uploadImage'
+/**
+ * EventForm (/admin/events/new, /admin/events/new?from=<id>, /admin/events/edit/:id)
+ * Create, duplicate or edit an event in one go:
+ * - the event id is made up front, so images can be added before the first save;
+ * - the link (slug) is set once and only changes when the admin edits it;
+ * - pickup points can be copied from another event;
+ * - every save step is checked and failures are shown on the page;
+ * - leaving with unsaved changes asks first.
+ */
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import slugify from 'slugify'
-import { ImageUploader, DocumentationUploader } from '../../components/admin/EventFormParts'
-import type { StagedDocFile } from '../../components/admin/EventFormParts'
-import { Plus, X, Save, ArrowLeft } from 'lucide-react'
-import type { EventStatus, EventDocumentation } from '../../types'
+import { ArrowLeft, ExternalLink, Plus, X } from 'lucide-react'
+import { admin } from '../../content/admin'
+import { Card, Notice, PageTitle, SelectField, TextArea, TextField, btn, inputClass } from '../../components/admin/ui'
+import { DocumentationField, ImageField, type StagedDocFile } from '../../components/admin/EventFormParts'
+import RoutesEditor, { emptyRoute } from '../../components/admin/RoutesEditor'
+import {
+  addDocumentation,
+  fetchAllEvents,
+  fetchEvent,
+  hasDetailsFields,
+  isSlugTaken,
+  removeDocumentation,
+  removeImageFiles,
+  saveEvent,
+  type EventInput,
+  type RouteInput,
+} from '../../lib/adminData'
+import { uploadImage } from '../../lib/uploadImage'
+import { isPast } from '../../lib/events'
+import type { EventDocumentation, EventStatus, EventWithDetails } from '../../types'
 
-interface EventDateForm {
-  id?: string
-  event_date: string
+const f = admin.form
+const toSlug = (s: string) => slugify(s, { lower: true, strict: true })
+
+type FormState = Omit<EventInput, 'id' | 'isNew'>
+
+const blank: FormState = {
+  title: '',
+  slug: '',
+  description: '',
+  event_location: '',
+  status: 'draft',
+  poster_url: null,
+  thumbnail_url: null,
+  google_form_url: '',
+  artist_name: '',
+  registration_deadline: null,
+  is_full: false,
+  includes: [],
+  notes: '',
+  dates: [''],
+  routes: [emptyRoute()],
 }
 
-interface EventRouteForm {
-  id?: string
-  city: string
-  price: number
-  price_max: number | null
-  meeting_point: string
+function fromEvent(e: EventWithDetails, duplicate: boolean): FormState {
+  const routes: RouteInput[] = [...(e.event_routes ?? [])]
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+    .map((r) => ({
+      city: r.city,
+      meeting_point: r.meeting_point,
+      price: r.price,
+      price_max: r.price_max,
+      departure_time: r.departure_time ?? '',
+      is_full: r.is_full ?? false,
+    }))
+  return {
+    title: duplicate ? `${e.title} (salinan)` : e.title,
+    slug: duplicate ? '' : e.slug,
+    description: e.description ?? '',
+    event_location: e.event_location ?? '',
+    status: duplicate ? 'draft' : e.status,
+    poster_url: duplicate ? null : e.poster_url,
+    thumbnail_url: duplicate ? null : e.thumbnail_url,
+    google_form_url: e.google_form_url ?? '',
+    artist_name: e.artist_name ?? '',
+    registration_deadline: duplicate ? null : e.registration_deadline ?? null,
+    is_full: duplicate ? false : e.is_full ?? false,
+    includes: e.includes ?? [],
+    notes: e.notes ?? '',
+    dates: duplicate || !e.event_dates?.length ? [''] : e.event_dates.map((d) => d.event_date).sort(),
+    routes: routes.length ? routes : [emptyRoute()],
+  }
 }
 
 export default function EventForm() {
-  const { id } = useParams<{ id: string }>()
-  const isEdit = !!id
+  const { id: editId } = useParams<{ id: string }>()
+  const [params] = useSearchParams()
+  const fromId = params.get('from')
   const navigate = useNavigate()
+  const isNew = !editId
 
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [eventLocation, setEventLocation] = useState('')
-  const [status, setStatus] = useState<EventStatus>('draft')
-  const [posterUrl, setPosterUrl] = useState<string | null>(null)
-  const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null)
-  const [bannerUrl, setBannerUrl] = useState<string | null>(null)
-  const [googleFormUrl, setGoogleFormUrl] = useState('')
-  const [dates, setDates] = useState<EventDateForm[]>([{ event_date: '' }])
-  const [routes, setRoutes] = useState<EventRouteForm[]>([{ city: '', price: 0, price_max: null, meeting_point: '' }])
-  const [documentation, setDocumentation] = useState<EventDocumentation[]>([])
-  const [stagedDocs, setStagedDocs] = useState<StagedDocFile[]>([])
-  const [deletedDocIds, setDeletedDocIds] = useState<string[]>([])
+  const [eventId] = useState(() => editId ?? crypto.randomUUID())
+  const [form, setForm] = useState<FormState>(blank)
+  const [saved, setSaved] = useState<FormState>(blank)
+  const [slugTouched, setSlugTouched] = useState(!isNew)
+  const [docs, setDocs] = useState<EventDocumentation[]>([])
+  const [removedDocIds, setRemovedDocIds] = useState<string[]>([])
+  const [staged, setStaged] = useState<StagedDocFile[]>([])
+  const [allEvents, setAllEvents] = useState<EventWithDetails[]>([])
+  const [details, setDetails] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [loading, setLoading] = useState(isEdit)
-
-  const stagedDocsRef = useRef<StagedDocFile[]>([])
-  stagedDocsRef.current = stagedDocs
+  const [errors, setErrors] = useState<string[]>([])
+  const [message, setMessage] = useState<string | null>(null)
+  const [copyFrom, setCopyFrom] = useState('')
 
   useEffect(() => {
+    let alive = true
+    ;(async () => {
+      try {
+        const [all, hasDetails] = await Promise.all([fetchAllEvents(), hasDetailsFields()])
+        if (!alive) return
+        setAllEvents(all)
+        setDetails(hasDetails)
+        const source = editId ?? fromId
+        if (source) {
+          const e = await fetchEvent(source)
+          if (!alive) return
+          const state = fromEvent(e, !editId)
+          if (!editId) state.slug = toSlug(state.title)
+          setForm(state)
+          setSaved(editId ? state : blank)
+          if (editId) setDocs(e.event_documentation ?? [])
+        }
+      } catch (err) {
+        setErrors([err instanceof Error ? err.message : String(err)])
+      }
+      setLoading(false)
+    })()
     return () => {
-      stagedDocsRef.current.forEach((s) => URL.revokeObjectURL(s.previewUrl))
+      alive = false
     }
-  }, [])
+  }, [editId, fromId])
+
+  const dirty = useMemo(
+    () => JSON.stringify(form) !== JSON.stringify(saved) || staged.length > 0 || removedDocIds.length > 0,
+    [form, saved, staged, removedDocIds]
+  )
 
   useEffect(() => {
-    if (isEdit && id) {
-      const fetchEvent = async () => {
-        const { data } = await supabase
-          .from('events')
-          .select('*, event_dates(*), event_routes(*), event_documentation(*)')
-          .eq('id', id)
-          .single()
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
 
-        if (data) {
-          setTitle(data.title)
-          setDescription(data.description)
-          setEventLocation(data.event_location || '')
-          setStatus(data.status)
-          setPosterUrl(data.poster_url)
-          setThumbnailUrl(data.thumbnail_url)
-          setBannerUrl(data.banner_url)
-          setGoogleFormUrl(data.google_form_url || '')
-          setDates(data.event_dates?.map((d: { id: string; event_date: string }) => ({ id: d.id, event_date: d.event_date })) || [])
-          setRoutes(
-            data.event_routes?.map((r: { id: string; city: string; price: number; price_max: number | null; meeting_point: string }) => ({
-              id: r.id,
-              city: r.city,
-              price: r.price,
-              price_max: r.price_max,
-              meeting_point: r.meeting_point,
-            })) || []
-          )
-          setDocumentation(data.event_documentation || [])
-        }
-        setLoading(false)
-      }
-      fetchEvent()
+  useEffect(() => () => staged.forEach((s) => URL.revokeObjectURL(s.previewUrl)), [])
+
+  const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
+    setMessage(null)
+    setForm((prev) => {
+      const next = { ...prev, [key]: value }
+      if (key === 'title' && !slugTouched) next.slug = toSlug(String(value))
+      return next
+    })
+  }
+
+  const cities = useMemo(() => {
+    const seen = new Map<string, string>()
+    for (const e of allEvents) for (const r of e.event_routes ?? []) {
+      const c = r.city.trim()
+      if (c && !seen.has(c.toLowerCase())) seen.set(c.toLowerCase(), c)
     }
-  }, [id, isEdit])
+    return [...seen.values()].sort()
+  }, [allEvents])
 
-  const addDate = () => setDates([...dates, { event_date: '' }])
-  const removeDate = (index: number) => setDates(dates.filter((_, i) => i !== index))
-  const updateDate = (index: number, value: string) => {
-    const updated = [...dates]
-    updated[index].event_date = value
-    setDates(updated)
+  const copySources = allEvents.filter((e) => e.id !== eventId && (e.event_routes?.length ?? 0) > 0)
+
+  const applyCopy = () => {
+    const src = copySources.find((e) => e.id === copyFrom)
+    if (!src) return
+    const hasRoutes = form.routes.some((r) => r.city.trim())
+    if (hasRoutes && !window.confirm(f.copyRoutesConfirm(src.event_routes.length, src.title))) return
+    set('routes', fromEvent(src, true).routes)
   }
 
-  const addRoute = () => setRoutes([...routes, { city: '', price: 0, price_max: null, meeting_point: '' }])
-  const removeRoute = (index: number) => setRoutes(routes.filter((_, i) => i !== index))
-  const updateRoute = (index: number, field: keyof EventRouteForm, value: string | number | null) => {
-    const updated = [...routes]
-    updated[index] = { ...updated[index], [field]: value } as EventRouteForm
-    setRoutes(updated)
+  const backTo = `/admin/events${form.status === 'open' ? '' : '/' + form.status}`
+  const leave = () => {
+    if (dirty && !window.confirm(f.unsaved)) return
+    navigate(isNew ? '/admin/events' : backTo)
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const validate = async (): Promise<string[]> => {
+    const v = f.validation
+    const out: string[] = []
+    if (!form.title.trim()) out.push(v.title)
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug)) out.push(v.slug)
+    else if (await isSlugTaken(form.slug, isNew ? undefined : eventId)) out.push(v.slugTaken)
+    const bad = form.routes.find((r) => r.city.trim() && r.price_max !== null && r.price_max > 0 && r.price_max < r.price)
+    if (bad) out.push(v.priceRange(bad.city))
+    if (form.status === 'open') {
+      if (!form.dates.some(Boolean)) out.push(v.date)
+      if (!form.google_form_url?.trim()) out.push(v.formUrl)
+      if (!form.poster_url) out.push(v.poster)
+      if (!form.routes.some((r) => r.city.trim() && r.price > 0)) out.push(v.route)
+    }
+    return out
+  }
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
-
-    const invalidRange = routes.find((r) => r.city && r.price_max !== null && r.price_max < r.price)
-    if (invalidRange) {
-      alert(`Max price for "${invalidRange.city}" is lower than the min price. Please fix it.`)
-      setSaving(false)
-      return
-    }
-
     setSaving(true)
-
-    const slug = slugify(title, { lower: true, strict: true })
-
-    const eventData = {
-      title,
-      slug,
-      description,
-      event_location: eventLocation,
-      status,
-      poster_url: posterUrl,
-      thumbnail_url: thumbnailUrl,
-      banner_url: bannerUrl,
-      google_form_url: googleFormUrl || null,
-      updated_at: new Date().toISOString(),
-    }
-
-    let eventId = id
-
-    if (isEdit && id) {
-      await supabase.from('events').update(eventData).eq('id', id)
-    } else {
-      const { data } = await supabase.from('events').insert({ ...eventData, created_at: new Date().toISOString() }).select().single()
-      eventId = data?.id
-    }
-
-    if (eventId) {
-      await supabase.from('event_dates').delete().eq('event_id', eventId)
-      const validDates = dates.filter((d) => d.event_date)
-      if (validDates.length > 0) {
-        await supabase.from('event_dates').insert(
-          validDates.map((d) => ({ event_id: eventId, event_date: d.event_date }))
-        )
-      }
-
-      await supabase.from('event_routes').delete().eq('event_id', eventId)
-      const validRoutes = routes.filter((r) => r.city)
-      if (validRoutes.length > 0) {
-        await supabase.from('event_routes').insert(
-          validRoutes.map((r) => ({
-            event_id: eventId,
-            city: r.city,
-            price: r.price,
-            price_max: r.price_max,
-            meeting_point: r.meeting_point,
-          }))
-        )
-      }
-    }
-
-    if (isEdit && id) {
-      if (deletedDocIds.length > 0) {
-        await supabase.from('event_documentation').delete().in('id', deletedDocIds)
-      }
-
-      const failedStaged: StagedDocFile[] = []
-      const baseOrder = documentation.filter((d) => !deletedDocIds.includes(d.id)).length
-
-      for (let i = 0; i < stagedDocs.length; i++) {
-        const staged = stagedDocs[i]
-        try {
-          // Shrinks the photo in this browser before upload (lib/uploadImage.ts).
-          const publicUrl = await uploadImage(staged.file, `${id}/documentation`)
-          const { error: insertError } = await supabase.from('event_documentation').insert({
-            event_id: id,
-            image_url: publicUrl,
-            caption: staged.file.name,
-            display_order: baseOrder + i,
-          })
-          if (insertError) failedStaged.push(staged)
-        } catch {
-          failedStaged.push(staged)
-        }
-      }
-
-      if (failedStaged.length > 0) {
-        const failedIds = new Set(failedStaged.map((s) => s.id))
-        stagedDocs.forEach((s) => {
-          if (!failedIds.has(s.id)) URL.revokeObjectURL(s.previewUrl)
-        })
-        setStagedDocs(failedStaged)
+    setMessage(null)
+    try {
+      const problems = await validate()
+      setErrors(problems)
+      if (problems.length) {
+        window.scrollTo({ top: 0, behavior: 'smooth' })
         setSaving(false)
-        alert(
-          `Failed to save documentation images: ${failedStaged.map((s) => s.file.name).join(', ')}. Please try again.`
-        )
         return
       }
+      await saveEvent({ ...form, id: eventId, isNew: isNew })
 
-      stagedDocs.forEach((s) => URL.revokeObjectURL(s.previewUrl))
-      setStagedDocs([])
-      setDeletedDocIds([])
+      const uploaded: { url: string; caption: string }[] = []
+      for (const s of staged) uploaded.push({ url: await uploadImage(s.file, `${eventId}/documentation`), caption: s.file.name })
+      const keptDocs = docs.filter((d) => !removedDocIds.includes(d.id))
+      await addDocumentation(eventId, uploaded, keptDocs.length)
+      await removeDocumentation(docs.filter((d) => removedDocIds.includes(d.id)))
+
+      const replaced = [saved.poster_url, saved.thumbnail_url].filter(
+        (u) => u && u !== form.poster_url && u !== form.thumbnail_url
+      )
+      await removeImageFiles(replaced)
+
+      staged.forEach((s) => URL.revokeObjectURL(s.previewUrl))
+      setStaged([])
+      setRemovedDocIds([])
+      if (isNew) {
+        setSaved(form)
+        navigate(`/admin/events/edit/${eventId}`, { replace: true })
+        return
+      }
+      const fresh = await fetchEvent(eventId)
+      const state = fromEvent(fresh, false)
+      setForm(state)
+      setSaved(state)
+      setDocs(fresh.event_documentation ?? [])
+      setMessage(f.saved)
+    } catch (err) {
+      setErrors([err instanceof Error ? err.message : String(err)])
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     }
-
     setSaving(false)
-    const redirectMap: Record<string, string> = {
-      open: '/admin/events',
-      draft: '/admin/events/draft',
-      past: '/admin/events/past',
-    }
-    navigate(redirectMap[status] || '/admin/events')
   }
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        <div className="h-8 bg-gray-100 rounded-xl w-1/3 animate-pulse" />
-        <div className="h-64 bg-gray-100 rounded-2xl animate-pulse" />
+      <div className="space-y-4" aria-busy="true">
+        <div className="h-8 w-1/3 animate-pulse rounded-xl bg-tint" />
+        <div className="h-64 animate-pulse rounded-2xl bg-tint" />
       </div>
     )
   }
 
+  const pageTitle = isNew ? (fromId ? f.titleDuplicate : f.titleNew) : f.titleEdit
+  const publicPath = `/${saved.status === 'past' ? 'past-events' : 'events'}/${saved.slug}`
+  const publicUrl = `${window.location.origin}/${form.status === 'past' ? 'past-events' : 'events'}/${form.slug || '…'}`
+  const datesPassed = !isNew && isPast({ status: form.status, event_dates: form.dates.filter(Boolean).map((d) => ({ event_date: d })) } as unknown as EventWithDetails)
+
   return (
-    <div>
-      <div className="flex items-center gap-3 mb-6">
-        <button onClick={() => {
-          const redirectMap: Record<string, string> = {
-            open: '/admin/events',
-            draft: '/admin/events/draft',
-            past: '/admin/events/past',
-          }
-          navigate(redirectMap[status] || '/admin/events')
-        }} className="text-gray-400 hover:text-gray-600">
-          <ArrowLeft size={18} />
-        </button>
-        <div>
-          <h1 className="text-xl font-extrabold text-gray-900">
-            {isEdit ? 'Edit Event' : 'Create Event'}
-          </h1>
-          <p className="text-gray-500 text-xs mt-0.5">
-            {isEdit ? 'Update event details' : 'Fill in the details for your new event'}
-          </p>
-        </div>
-      </div>
+    <div className="pb-24">
+      <button type="button" onClick={leave} className={`${btn.ghost} -ml-3 mb-2`}>
+        <ArrowLeft size={18} aria-hidden="true" /> {admin.list.titles[saved.status === 'draft' || isNew ? 'draft' : saved.status]}
+      </button>
+      <PageTitle
+        title={pageTitle}
+        subtitle={isNew ? undefined : saved.title}
+        actions={
+          !isNew && saved.status !== 'draft' ? (
+            <Link to={publicPath} target="_blank" className={btn.secondary}>
+              {f.viewOnSite} <ExternalLink size={16} aria-hidden="true" />
+            </Link>
+          ) : undefined
+        }
+      />
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="bg-card rounded-xl border border-gray-100 p-4 sm:p-5">
-          <h2 className="text-base font-bold text-gray-900 mb-4">Basic Information</h2>
-          <div className="space-y-3">
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1.5">Event Name</label>
-              <input
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-3 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all text-sm"
-                placeholder="e.g. Citravel Mountain Adventure"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1.5">Description</label>
-              <textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                rows={3}
-                className="w-full px-3 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent resize-none transition-all text-sm"
-                placeholder="Describe your event..."
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1.5">Event Location</label>
-              <input
-                type="text"
-                value={eventLocation}
-                onChange={(e) => setEventLocation(e.target.value)}
-                className="w-full px-3 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all text-sm"
-                placeholder="e.g. Mount Bromo, East Java"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1.5">Status</label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as EventStatus)}
-                className="w-full px-3 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all text-sm"
-              >
-                <option value="draft">Draft</option>
-                <option value="open">Open</option>
-                <option value="past">Past</option>
-              </select>
-            </div>
-          </div>
-        </div>
+      <form onSubmit={handleSave} className="space-y-4" noValidate>
+        {errors.length > 0 && (
+          <Notice tone="error">
+            <p className="font-bold">{f.errorsTitle}</p>
+            <ul className="mt-1 list-disc pl-5">
+              {errors.map((er) => (
+                <li key={er}>{er}</li>
+              ))}
+            </ul>
+          </Notice>
+        )}
+        {message && <Notice tone="success">{message}</Notice>}
+        {datesPassed && form.status === 'open' && (
+          <Notice tone="warn">
+            {admin.datePassed}. Situs sudah menampilkannya di Trip sebelumnya; ubah status ke "Selesai" agar admin juga rapi.
+          </Notice>
+        )}
+        {!details && <Notice tone="info">{f.detailsMissing}</Notice>}
 
-        <div className="bg-card rounded-xl border border-gray-100 p-4 sm:p-5">
-          <h2 className="text-base font-bold text-gray-900 mb-4">Media</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {isEdit && id ? (
-              <>
-                <ImageUploader eventId={id} folder="poster" currentUrl={posterUrl} onUpload={setPosterUrl} label="Poster (2:3, mis. 1080×1620)" />
-                <ImageUploader eventId={id} folder="thumbnail" currentUrl={thumbnailUrl} onUpload={setThumbnailUrl} label="Kartu (3:2, mis. 1200×800, opsional)" />
-              </>
-            ) : (
-              <p className="text-xs text-gray-400 col-span-2 bg-gray-50 p-3 rounded-lg text-center">
-                Save the event first, then upload media.
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="bg-card rounded-xl border border-gray-100 p-4 sm:p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-bold text-gray-900">Event Dates</h2>
-            <button
-              type="button"
-              onClick={addDate}
-              className="text-sm font-semibold text-primary flex items-center gap-1 hover:text-primary-light transition-colors"
-            >
-              <Plus size={16} /> Add Date
-            </button>
-          </div>
-          <div className="space-y-2">
-            {dates.map((date, index) => (
-              <div key={index} className="flex items-center gap-2">
-                <input
-                  type="date"
-                  value={date.event_date}
-                  onChange={(e) => updateDate(index, e.target.value)}
-                  className="flex-1 px-3 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all text-sm"
-                  required
-                />
-                {dates.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removeDate(index)}
-                    className="text-gray-400 hover:text-red-500 p-2 rounded-lg hover:bg-red-50 transition-colors"
-                  >
-                    <X size={18} />
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="bg-card rounded-xl border border-gray-100 p-4 sm:p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-bold text-gray-900">Routes</h2>
-            <button
-              type="button"
-              onClick={addRoute}
-              className="text-sm font-semibold text-primary flex items-center gap-1 hover:text-primary-light transition-colors"
-            >
-              <Plus size={16} /> Add Route
-            </button>
-          </div>
-          <div className="space-y-3">
-            {routes.map((route, index) => (
-              <div key={index} className="grid grid-cols-1 sm:grid-cols-5 gap-2 items-end p-3 bg-gray-50 rounded-lg">
-                <div>
-                  <label className="block text-[10px] font-semibold text-gray-500 mb-1 uppercase tracking-wider">City</label>
-                  <input
-                    type="text"
-                    value={route.city}
-                    onChange={(e) => updateRoute(index, 'city', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-card transition-all text-sm"
-                    placeholder="e.g. Jakarta"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-gray-500 mb-1 uppercase tracking-wider">Meeting Point</label>
-                  <input
-                    type="text"
-                    value={route.meeting_point}
-                    onChange={(e) => updateRoute(index, 'meeting_point', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-card transition-all text-sm"
-                    placeholder="e.g. Jakarta Station"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-gray-500 mb-1 uppercase tracking-wider">Price (IDR)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={route.price || ''}
-                    onChange={(e) => updateRoute(index, 'price', Number(e.target.value))}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-card transition-all text-sm"
-                    placeholder="10000"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-gray-500 mb-1 uppercase tracking-wider">Max Price (optional)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={route.price_max ?? ''}
-                    onChange={(e) => updateRoute(index, 'price_max', e.target.value === '' ? null : Number(e.target.value))}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-card transition-all text-sm"
-                    placeholder="15000"
-                  />
-                </div>
-                <div className="flex justify-end">
-                  {routes.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeRoute(index)}
-                      className="text-gray-400 hover:text-red-500 p-2.5 rounded-lg hover:bg-red-50 transition-colors"
-                    >
-                      <X size={18} />
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="bg-card rounded-xl border border-gray-100 p-4 sm:p-5">
-          <h2 className="text-base font-bold text-gray-900 mb-4">Registration</h2>
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1.5">Google Form URL</label>
-            <input
-              type="url"
-              value={googleFormUrl}
-              onChange={(e) => setGoogleFormUrl(e.target.value)}
-              className="w-full px-3 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all text-sm"
-              placeholder="https://docs.google.com/forms/d/..."
-            />
-          </div>
-        </div>
-
-        {isEdit && id && (
-          <div className="bg-card rounded-xl border border-gray-100 p-4 sm:p-5">
-            <DocumentationUploader
-              docs={documentation}
-              deletedIds={deletedDocIds}
-              stagedFiles={stagedDocs}
-              onAdd={(files) => setStagedDocs((prev) => [...prev, ...files])}
-              onDelete={(docId) => setDeletedDocIds((prev) => [...prev, docId])}
-              onDeleteStaged={(stagedId) => {
-                setStagedDocs((prev) => {
-                  const target = prev.find((s) => s.id === stagedId)
-                  if (target) URL.revokeObjectURL(target.previewUrl)
-                  return prev.filter((s) => s.id !== stagedId)
-                })
+        <Card title={f.basic}>
+          <div className="grid gap-4 md:grid-cols-2">
+            <TextField wrapClass="md:col-span-2" label={f.eventTitle} value={form.title} onChange={(e) => set('title', e.target.value)} placeholder={f.eventTitlePh} required />
+            {details && <TextField label={f.artist} hint={f.artistHint} value={form.artist_name} onChange={(e) => set('artist_name', e.target.value)} placeholder={f.artistPh} />}
+            <TextField label={f.venue} value={form.event_location} onChange={(e) => set('event_location', e.target.value)} placeholder={f.venuePh} />
+            <TextField
+              wrapClass="md:col-span-2"
+              label={f.slug}
+              hint={f.slugHint(publicUrl)}
+              value={form.slug}
+              onChange={(e) => {
+                setSlugTouched(true)
+                set('slug', toSlug(e.target.value.replace(/\s/g, '-')) || e.target.value.toLowerCase())
               }}
             />
+            <SelectField label={f.statusLabel} hint={admin.status[form.status].hint} value={form.status} onChange={(e) => set('status', e.target.value as EventStatus)}>
+              {(['draft', 'open', 'past'] as EventStatus[]).map((s) => (
+                <option key={s} value={s}>
+                  {admin.status[s].label}
+                </option>
+              ))}
+            </SelectField>
+            <TextArea wrapClass="md:col-span-2" label={f.description} hint={f.descriptionHint} rows={6} value={form.description} onChange={(e) => set('description', e.target.value)} />
           </div>
-        )}
+        </Card>
 
-        <div className="flex gap-2">
-          <button
-            type="submit"
-            disabled={saving}
-            className="bg-accent text-white px-6 py-2.5 rounded-lg font-bold hover:bg-accent-dark transition-all duration-200 disabled:opacity-50 flex items-center gap-2 shadow-sm shadow-accent/30 text-sm"
-          >
-            <Save size={18} />
-            {saving ? 'Saving...' : isEdit ? 'Update Event' : 'Create Event'}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const redirectMap: Record<string, string> = {
-                open: '/admin/events',
-                draft: '/admin/events/draft',
-                past: '/admin/events/past',
-              }
-              navigate(redirectMap[status] || '/admin/events')
-            }}
-            className="bg-gray-100 text-gray-700 px-5 py-2.5 rounded-lg font-semibold hover:bg-gray-200 transition-colors text-sm"
-          >
-            Cancel
-          </button>
+        <Card title={f.media}>
+          <p className="mb-4 text-[13px] text-muted">{f.imageNote}</p>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <ImageField label={f.poster} folderPath={`${eventId}/poster`} ratio="2 / 3" value={form.poster_url} savedValue={saved.poster_url} onChange={(u) => set('poster_url', u)} />
+            <ImageField label={f.card} folderPath={`${eventId}/thumbnail`} ratio="3 / 2" value={form.thumbnail_url} savedValue={saved.thumbnail_url} onChange={(u) => set('thumbnail_url', u)} />
+          </div>
+        </Card>
+
+        <Card
+          title={f.dates}
+          actions={
+            <button type="button" onClick={() => set('dates', [...form.dates, ''])} className={btn.ghost}>
+              <Plus size={16} aria-hidden="true" /> {f.addDate}
+            </button>
+          }
+        >
+          <ol className="flex flex-col gap-2">
+            {form.dates.map((d, i) => (
+              <li key={i} className="flex items-center gap-2">
+                <label className="sr-only" htmlFor={`date-${i}`}>
+                  {f.dates} {i + 1}
+                </label>
+                <input id={`date-${i}`} type="date" value={d} onChange={(e) => set('dates', form.dates.map((x, j) => (j === i ? e.target.value : x)))} className={`${inputClass} max-w-xs`} />
+                {form.dates.length > 1 && (
+                  <button type="button" onClick={() => set('dates', form.dates.filter((_, j) => j !== i))} aria-label={f.removeDate(i + 1)} className="flex h-11 w-11 items-center justify-center rounded-lg text-accent-deep hover:bg-alert-bg">
+                    <X size={18} aria-hidden="true" />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ol>
+        </Card>
+
+        <Card title={f.registration}>
+          <div className="grid gap-4 md:grid-cols-2">
+            <TextField wrapClass="md:col-span-2" type="url" label={f.formUrl} value={form.google_form_url ?? ''} onChange={(e) => set('google_form_url', e.target.value)} placeholder="https://docs.google.com/forms/d/…" />
+            {details && (
+              <>
+                <TextField type="date" label={f.deadline} hint={f.deadlineHint} value={form.registration_deadline ?? ''} onChange={(e) => set('registration_deadline', e.target.value || null)} />
+                <div>
+                  <label className="flex min-h-11 items-center gap-3 text-[15px] font-semibold text-ink md:mt-7">
+                    <input type="checkbox" checked={form.is_full} onChange={(e) => set('is_full', e.target.checked)} className="h-5 w-5 accent-primary" />
+                    {f.full}
+                  </label>
+                  <p className="text-[13px] text-muted">{f.fullHint}</p>
+                </div>
+                <TextArea label={f.includes} hint={f.includesHint} rows={5} value={form.includes.join('\n')} onChange={(e) => set('includes', e.target.value.split('\n'))} />
+                <TextArea label={f.notes} hint={f.notesHint} rows={5} value={form.notes} onChange={(e) => set('notes', e.target.value)} />
+              </>
+            )}
+          </div>
+        </Card>
+
+        <Card
+          title={f.routes}
+          actions={
+            <button type="button" onClick={() => set('routes', [...form.routes, emptyRoute()])} className={btn.ghost}>
+              <Plus size={16} aria-hidden="true" /> {f.addRoute}
+            </button>
+          }
+        >
+          <p className="mb-3 text-[13px] text-muted">{f.routesHint}</p>
+          {copySources.length > 0 && (
+            <div className="mb-4 flex flex-wrap items-end gap-2 rounded-xl bg-tint p-3">
+              <SelectField wrapClass="min-w-0 flex-1" label={f.copyRoutes} value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)}>
+                <option value="">{f.copyRoutesPick}</option>
+                {copySources.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.title} ({e.event_routes.length})
+                  </option>
+                ))}
+              </SelectField>
+              <button type="button" onClick={applyCopy} disabled={!copyFrom} className={btn.secondary}>
+                {f.copyRoutesApply}
+              </button>
+            </div>
+          )}
+          <RoutesEditor routes={form.routes} onChange={(r) => set('routes', r)} cities={cities} showDetails={details} />
+        </Card>
+
+        <Card title={f.documentation}>
+          <DocumentationField
+            docs={docs}
+            removedIds={removedDocIds}
+            staged={staged}
+            onAdd={(files) => setStaged((p) => [...p, ...files])}
+            onRemove={(id) => setRemovedDocIds((p) => [...p, id])}
+            onRemoveStaged={(id) =>
+              setStaged((p) => {
+                const t = p.find((s) => s.id === id)
+                if (t) URL.revokeObjectURL(t.previewUrl)
+                return p.filter((s) => s.id !== id)
+              })
+            }
+          />
+        </Card>
+
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 px-4 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
+          <div className="mx-auto flex max-w-7xl items-center gap-2">
+            <button type="submit" disabled={saving} className={`${btn.primary} flex-1 md:flex-none md:px-8`}>
+              {saving ? f.saving : f.save}
+            </button>
+            <button type="button" onClick={leave} className={btn.secondary}>
+              {f.cancel}
+            </button>
+            {dirty && !saving && <span className="hidden text-sm font-semibold text-amber-900 md:inline">{f.notSavedYet}</span>}
+          </div>
         </div>
       </form>
     </div>

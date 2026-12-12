@@ -1,99 +1,105 @@
+/**
+ * Dashboard (/admin) — counts per status that link to their lists,
+ * events that need attention (date passed but still open, missing form
+ * or poster), and the most recently edited events.
+ */
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useEvents } from '../../hooks/useEvents'
-import { Calendar, Clock, CheckCircle, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
+import { admin } from '../../content/admin'
+import EventRow, { eventProblems } from '../../components/admin/EventRow'
+import { Card, Notice, PageTitle, btn } from '../../components/admin/ui'
+import { fetchAllEvents, setEventStatus } from '../../lib/adminData'
+import type { EventStatus, EventWithDetails } from '../../types'
 
 export default function Dashboard() {
-  const { events: allEvents, loading } = useEvents()
-  const upcoming = allEvents.filter((e) => e.status === 'open')
-  const draft = allEvents.filter((e) => e.status === 'draft')
-  const past = allEvents.filter((e) => e.status === 'past')
+  const [events, setEvents] = useState<EventWithDetails[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
-  const stats = [
-    { label: 'Upcoming', value: upcoming.length, icon: Calendar, lightColor: 'bg-green-50 text-green-700' },
-    { label: 'Draft', value: draft.length, icon: Clock, lightColor: 'bg-amber-50 text-amber-700' },
-    { label: 'Past', value: past.length, icon: CheckCircle, lightColor: 'bg-blue-50 text-blue-700' },
+  const load = useCallback(async () => {
+    try {
+      setEvents(await fetchAllEvents())
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+    setLoading(false)
+  }, [])
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const count = (s: EventStatus) => events.filter((e) => e.status === s).length
+  const attention = events.filter((e) => eventProblems(e).length > 0)
+  const recent = [...events].sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? '')).slice(0, 5)
+  const links: [EventStatus, string][] = [
+    ['open', '/admin/events'],
+    ['draft', '/admin/events/draft'],
+    ['past', '/admin/events/past'],
   ]
+
+  const markPast = async (id: string) => {
+    try {
+      await setEventStatus(id, 'past')
+      await load()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-xl font-extrabold text-gray-900">Dashboard</h1>
-          <p className="text-gray-500 text-xs mt-0.5">Manage your events and track performance</p>
-        </div>
-        <Link
-          to="/admin/events/new"
-          className="bg-accent text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-accent-dark transition-all duration-200 flex items-center gap-2 shadow-sm shadow-accent/30"
-        >
-          <Plus size={18} />
-          Create Event
-        </Link>
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-        {stats.map((stat) => (
-          <div key={stat.label} className="bg-card rounded-xl p-4 border border-gray-100 hover:shadow-md transition-shadow">
-            <div className="flex items-center gap-3">
-              <div className={`p-2 rounded-lg ${stat.lightColor}`}>
-                <stat.icon size={18} />
-              </div>
-              <div>
-                <p className="text-2xl font-extrabold text-gray-900">
-                  {loading ? '-' : stat.value}
-                </p>
-                <p className="text-xs text-gray-500 font-medium">{stat.label}</p>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="bg-card rounded-xl border border-gray-100 overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between">
-          <h2 className="text-sm font-bold text-gray-900">All Events</h2>
-          <Link to="/admin/events" className="text-sm text-primary font-semibold flex items-center gap-1 hover:text-primary-light">
-            View all
+      <PageTitle
+        title={admin.dashboard.title}
+        subtitle={admin.dashboard.subtitle}
+        actions={
+          <Link to="/admin/events/new" className={`${btn.primary} md:hidden`}>
+            <Plus size={18} aria-hidden="true" /> {admin.newEvent}
           </Link>
+        }
+      />
+      {error && (
+        <div className="mb-4">
+          <Notice tone="error">{error}</Notice>
         </div>
+      )}
+
+      <ul className="mb-6 grid grid-cols-3 gap-3">
+        {links.map(([s, to]) => (
+          <li key={s}>
+            <Link to={to} className="block rounded-2xl border border-line bg-white p-4 hover:border-primary">
+              <span className="block text-3xl font-extrabold text-ink">{loading ? '–' : count(s)}</span>
+              <span className="text-sm font-semibold text-muted">{admin.status[s].label}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      <Card title={admin.dashboard.attention} className="mb-6">
         {loading ? (
-          <div className="p-5 space-y-3">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-12 bg-gray-100 rounded-lg animate-pulse" />
-            ))}
-          </div>
-        ) : allEvents.length === 0 ? (
-          <div className="p-8 text-center">
-            <p className="text-gray-400 text-sm">No events yet.</p>
-          </div>
+          <div className="h-20 animate-pulse rounded-xl bg-tint" />
+        ) : attention.length === 0 ? (
+          <p className="text-sm text-muted">{admin.dashboard.attentionEmpty}</p>
         ) : (
-          <div className="divide-y divide-gray-100">
-            {allEvents.slice(0, 5).map((event) => (
-              <Link
-                key={event.id}
-                to={`/admin/events/edit/${event.id}`}
-                className="flex items-center justify-between px-5 py-3 hover:bg-gray-50 transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center text-primary font-bold text-xs">
-                    {event.title[0]}
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-gray-900">{event.title}</p>
-                    <p className="text-xs text-gray-400">{event.event_dates?.length || 0} dates · {event.event_routes?.length || 0} routes</p>
-                  </div>
-                </div>
-                <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                  event.status === 'open' ? 'bg-green-50 text-green-700' :
-                  event.status === 'draft' ? 'bg-gray-100 text-gray-600' :
-                  'bg-blue-50 text-blue-700'
-                }`}>
-                  {event.status}
-                </span>
-              </Link>
+          <ul className="flex flex-col gap-3">
+            {attention.map((e) => (
+              <EventRow key={e.id} event={e} onMarkPast={() => markPast(e.id)} />
             ))}
-          </div>
+          </ul>
         )}
-      </div>
+      </Card>
+
+      <Card title={admin.dashboard.recent}>
+        {loading ? (
+          <div className="h-20 animate-pulse rounded-xl bg-tint" />
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {recent.map((e) => (
+              <EventRow key={e.id} event={e} compact />
+            ))}
+          </ul>
+        )}
+      </Card>
     </div>
   )
 }

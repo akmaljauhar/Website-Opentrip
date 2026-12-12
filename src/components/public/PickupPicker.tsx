@@ -4,6 +4,7 @@
  * city is reported up so the sticky register bar can show its price.
  */
 import { formatRoutePrice } from '../../lib/events'
+import { site } from '../../content/site'
 import type { EventRoute } from '../../types'
 
 interface PickupPickerProps {
@@ -38,8 +39,20 @@ export default function PickupPicker({ groups, city, onCity, showPrices }: Picku
       <ul className="divide-y divide-tint rounded-2xl border border-line bg-white">
         {routes.map((r) => (
           <li key={r.id} className="flex items-baseline justify-between gap-4 px-4 py-3.5">
-            <span className="min-w-0 text-[15px] text-ink">{r.meeting_point || city}</span>
-            {showPrices && <span className="shrink-0 font-bold text-ink">{formatRoutePrice(r)}</span>}
+            <span className="min-w-0">
+              <span className="block text-[15px] text-ink">{r.meeting_point || city}</span>
+              {r.departure_time && (
+                <span className="block text-sm text-muted">
+                  {site.detail.departs} {r.departure_time}
+                </span>
+              )}
+            </span>
+            {showPrices &&
+              (r.is_full ? (
+                <span className="shrink-0 rounded-md bg-alert-bg px-2 py-0.5 text-sm font-bold text-accent-deep">{site.detail.routeFull}</span>
+              ) : (
+                <span className="shrink-0 font-bold text-ink">{formatRoutePrice(r)}</span>
+              ))}
           </li>
         ))}
       </ul>

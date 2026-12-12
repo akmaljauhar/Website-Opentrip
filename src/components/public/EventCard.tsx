@@ -6,7 +6,8 @@
 import { Link } from 'react-router-dom'
 import DateBlock from './DateBlock'
 import EventImage from './EventImage'
-import { firstDate, formatDateRange, formatRupiah, minPrice, shortTitle } from '../../lib/events'
+import { firstDate, formatDateRange, formatRupiah, minPrice, displayName, registrationState } from '../../lib/events'
+import { site } from '../../content/site'
 import type { EventWithDetails } from '../../types'
 
 export default function EventCard({ event }: { event: EventWithDetails }) {
@@ -25,9 +26,13 @@ export default function EventCard({ event }: { event: EventWithDetails }) {
       <div className="flex flex-1 border-t-2 border-dashed border-line">
         <DateBlock date={firstDate(event)} />
         <div className="min-w-0 flex-1 px-4 py-3">
-          <h3 className="truncate text-base font-extrabold text-ink group-hover:text-primary">{shortTitle(event.title)}</h3>
+          <h3 className="truncate text-base font-extrabold text-ink group-hover:text-primary">{displayName(event)}</h3>
           <p className="text-sm text-muted">{formatDateRange(event)}</p>
-          {price !== undefined && <p className="text-sm font-semibold text-ink">mulai {formatRupiah(price)}</p>}
+          {registrationState(event) === 'full' ? (
+            <p className="text-sm font-bold text-accent-deep">{site.detail.full}</p>
+          ) : (
+            price !== undefined && <p className="text-sm font-semibold text-ink">mulai {formatRupiah(price)}</p>
+          )}
         </div>
       </div>
     </Link>

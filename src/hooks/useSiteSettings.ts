@@ -17,6 +17,7 @@ export interface SiteSettings {
 }
 
 let cache: Promise<SiteSettings> | null = null
+const listeners = new Set<(s: SiteSettings) => void>()
 
 function loadSettings(): Promise<SiteSettings> {
   if (!cache) {
@@ -37,11 +38,20 @@ export function useSiteSettings(): SiteSettings {
   useEffect(() => {
     let alive = true
     loadSettings().then((s) => alive && setSettings(s))
+    listeners.add(setSettings)
     return () => {
       alive = false
+      listeners.delete(setSettings)
     }
   }, [])
   return settings
+}
+
+/** Reloads settings after admin saves them, so the logo and links update at once. */
+export async function refreshSiteSettings() {
+  cache = null
+  const s = await loadSettings()
+  listeners.forEach((fn) => fn(s))
 }
 
 /** Turns "0877…", "+62877…" or a full link into a wa.me URL. */

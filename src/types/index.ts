@@ -1,5 +1,9 @@
 export type EventStatus = 'draft' | 'open' | 'past'
 
+/**
+ * Fields marked "005" come from supabase/migrations/005_event_details_fields.sql.
+ * They are optional here because the database may not have them yet.
+ */
 export interface Event {
   id: string
   title: string
@@ -13,6 +17,11 @@ export interface Event {
   status: EventStatus
   created_at: string
   updated_at: string
+  /** 005 */ artist_name?: string
+  /** 005 */ registration_deadline?: string | null
+  /** 005 */ is_full?: boolean
+  /** 005 */ includes?: string[]
+  /** 005 */ notes?: string
 }
 
 export interface EventDate {
@@ -30,6 +39,9 @@ export interface EventRoute {
   price_max: number | null
   meeting_point: string
   created_at: string
+  /** 005 */ departure_time?: string
+  /** 005 */ is_full?: boolean
+  /** 005 */ sort_order?: number
 }
 
 export interface EventDocumentation {

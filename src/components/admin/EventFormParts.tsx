@@ -1,8 +1,17 @@
-import { useState } from 'react'
-import { X } from 'lucide-react'
+/**
+ * EventFormParts — pieces of the admin event form:
+ * DeleteDialog (confirm permanent delete), ImageField (poster / card image,
+ * uploaded and shrunk immediately, applied on Save) and DocumentationField
+ * (photos staged locally, uploaded on Save; remove buttons always visible,
+ * so they work on phones).
+ */
+import { useEffect, useRef, useState } from 'react'
+import { X, ImagePlus } from 'lucide-react'
 import { getSupabaseImageUrl } from '../../lib/supabase'
 import { toWebImage } from '../../lib/imageUtils'
 import { uploadImage } from '../../lib/uploadImage'
+import { admin } from '../../content/admin'
+import { btn } from './ui'
 import type { EventDocumentation } from '../../types'
 
 interface DeleteDialogProps {
@@ -10,33 +19,35 @@ interface DeleteDialogProps {
   onClose: () => void
   onConfirm: () => void
   title: string
+  busy?: boolean
 }
 
-export function DeleteDialog({ isOpen, onClose, onConfirm, title }: DeleteDialogProps) {
-  if (!isOpen) return null
+export function DeleteDialog({ isOpen, onClose, onConfirm, title, busy }: DeleteDialogProps) {
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!isOpen) return
+    cancelRef.current?.focus()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isOpen, onClose])
 
+  if (!isOpen) return null
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-card rounded-2xl p-6 max-w-sm w-full shadow-2xl">
-        <div className="w-12 h-12 bg-red-50 rounded-xl flex items-center justify-center mx-auto mb-4">
-          <X size={24} className="text-red-500" />
-        </div>
-        <h3 className="text-lg font-bold text-gray-900 mb-2 text-center">Delete Event</h3>
-        <p className="text-sm text-gray-500 mb-6 text-center">
-          Are you sure you want to delete &quot;{title}&quot;? This action cannot be undone.
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="del-title" aria-describedby="del-body" className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+        <h2 id="del-title" className="mb-2 text-lg font-extrabold text-ink">
+          {admin.deleteDialog.title}
+        </h2>
+        <p id="del-body" className="mb-6 text-sm text-muted">
+          {admin.deleteDialog.body(title)}
         </p>
         <div className="flex gap-3">
-          <button
-            onClick={onClose}
-            className="flex-1 px-4 py-2.5 text-sm font-semibold text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 transition-colors"
-          >
-            Cancel
+          <button ref={cancelRef} type="button" onClick={onClose} className={`${btn.secondary} flex-1`}>
+            {admin.deleteDialog.cancel}
           </button>
-          <button
-            onClick={onConfirm}
-            className="flex-1 px-4 py-2.5 text-sm font-semibold text-white bg-red-500 rounded-xl hover:bg-red-600 transition-colors"
-          >
-            Delete
+          <button type="button" onClick={onConfirm} disabled={busy} className={`${btn.danger} flex-1`}>
+            {admin.deleteDialog.confirm}
           </button>
         </div>
       </div>
@@ -44,73 +55,63 @@ export function DeleteDialog({ isOpen, onClose, onConfirm, title }: DeleteDialog
   )
 }
 
-export function ImageUploader({
-  eventId,
-  folder,
-  currentUrl,
-  onUpload,
-  label,
-}: {
-  eventId: string
-  folder: string
-  currentUrl: string | null
-  onUpload: (url: string) => void
+interface ImageFieldProps {
   label: string
-}) {
-  const [uploading, setUploading] = useState(false)
+  folderPath: string
+  value: string | null
+  savedValue: string | null
+  onChange: (url: string | null) => void
+  ratio: string
+}
+
+export function ImageField({ label, folderPath, value, savedValue, onChange, ratio }: ImageFieldProps) {
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const inputId = `img-${folderPath.replace(/\W/g, '-')}`
 
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handle = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.files?.[0]
+    e.target.value = ''
     if (!raw) return
-
     setError(null)
-    setUploading(true)
+    setBusy(true)
     try {
-      // Shrinks the image in this browser before upload (lib/uploadImage.ts).
-      onUpload(await uploadImage(raw, `${eventId}/${folder}`))
-    } catch {
-      setError('Failed to process image. Please try uploading a JPG or PNG.')
+      onChange(await uploadImage(raw, folderPath))
+    } catch (err) {
+      setError(err instanceof Error ? `Gagal upload: ${err.message}` : 'Gagal upload gambar.')
     }
-    setUploading(false)
+    setBusy(false)
   }
 
   return (
     <div>
-      <label className="block text-sm font-semibold text-gray-700 mb-2">{label}</label>
-      <div className="flex items-center gap-4">
-        <div className="w-20 h-20 bg-gray-100 rounded-xl overflow-hidden border border-gray-200">
-          {currentUrl ? (
-            <img
-              src={getSupabaseImageUrl(currentUrl)}
-              alt={label}
-              className="w-full h-full object-cover"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = 'https://placehold.co/80x80/e2e8f0/94a3b8?text=No+Image'
-              }}
-            />
+      <p className="mb-1.5 text-[13px] font-semibold text-ink">{label}</p>
+      <div className="flex items-start gap-4">
+        <div className="relative w-28 shrink-0 overflow-hidden rounded-xl border border-line bg-tint" style={{ aspectRatio: ratio }}>
+          {value ? (
+            <img src={getSupabaseImageUrl(value)} alt="" className="absolute inset-0 h-full w-full object-cover" />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-gray-400 text-xs">
-              No image
-            </div>
+            <ImagePlus className="absolute inset-0 m-auto text-muted" size={24} aria-hidden="true" />
+          )}
+          {value !== savedValue && (
+            <span className="absolute inset-x-0 bottom-0 bg-amber-100 py-0.5 text-center text-[11px] font-bold text-amber-900">
+              {admin.form.notSavedYet}
+            </span>
           )}
         </div>
-        <div>
-          <label className="cursor-pointer">
-            <span className="block px-4 py-2.5 text-sm font-semibold text-primary bg-primary/5 border border-primary/20 rounded-xl hover:bg-primary/10 transition-colors">
-              {uploading ? 'Uploading...' : currentUrl ? 'Change' : 'Upload'}
-            </span>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handleUpload}
-              className="hidden"
-              disabled={uploading}
-            />
+        <div className="flex flex-col gap-2">
+          <label htmlFor={inputId} className={`${btn.secondary} cursor-pointer`}>
+            {busy ? admin.form.uploading : value ? admin.form.change : admin.form.upload}
           </label>
-          {error && <p className="text-xs text-red-500 mt-1.5">{error}</p>}
+          <input id={inputId} type="file" accept="image/*" onChange={handle} disabled={busy} className="sr-only" />
+          {value && (
+            <button type="button" onClick={() => onChange(null)} className={btn.dangerGhost}>
+              {admin.form.remove}
+            </button>
+          )}
         </div>
       </div>
+      {error && <p className="mt-1 text-[13px] font-semibold text-accent-deep">{error}</p>}
     </div>
   )
 }
@@ -121,119 +122,84 @@ export interface StagedDocFile {
   previewUrl: string
 }
 
-export function DocumentationUploader({
-  docs,
-  deletedIds,
-  stagedFiles,
-  onAdd,
-  onDelete,
-  onDeleteStaged,
-}: {
+interface DocumentationFieldProps {
   docs: EventDocumentation[]
-  deletedIds: string[]
-  stagedFiles: StagedDocFile[]
+  removedIds: string[]
+  staged: StagedDocFile[]
   onAdd: (files: StagedDocFile[]) => void
-  onDelete: (id: string) => void
-  onDeleteStaged: (id: string) => void
-}) {
+  onRemove: (id: string) => void
+  onRemoveStaged: (id: string) => void
+}
+
+export function DocumentationField({ docs, removedIds, staged, onAdd, onRemove, onRemoveStaged }: DocumentationFieldProps) {
   const [error, setError] = useState<string | null>(null)
   const [processing, setProcessing] = useState(false)
 
   const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files
-    if (!files || files.length === 0) return
-
+    const files = Array.from(e.target.files ?? [])
+    e.target.value = ''
+    if (!files.length) return
     setError(null)
     setProcessing(true)
-    const failedFiles: string[] = []
-    const staged: StagedDocFile[] = []
-
-    for (const raw of Array.from(files)) {
+    const failed: string[] = []
+    const out: StagedDocFile[] = []
+    for (const raw of files) {
       try {
         const file = await toWebImage(raw)
-        staged.push({
-          id: `staged-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-          file,
-          previewUrl: URL.createObjectURL(file),
-        })
+        out.push({ id: `staged-${Date.now()}-${Math.random().toString(36).slice(2)}`, file, previewUrl: URL.createObjectURL(file) })
       } catch {
-        failedFiles.push(raw.name)
+        failed.push(raw.name)
       }
     }
-
-    if (failedFiles.length > 0) {
-      setError(`Failed to process: ${failedFiles.join(', ')}`)
-    }
-    if (staged.length > 0) onAdd(staged)
+    if (failed.length) setError(`Gagal membaca: ${failed.join(', ')}`)
+    if (out.length) onAdd(out)
     setProcessing(false)
-    e.target.value = ''
   }
 
-  const visibleDocs = docs.filter((doc) => !deletedIds.includes(doc.id))
-  const hasChanges = stagedFiles.length > 0 || deletedIds.length > 0
+  const visible = docs.filter((d) => !removedIds.includes(d.id))
+  let n = 0
+  const removeBtn = (label: string, onClick: () => void) => (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className="absolute right-1.5 top-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-accent-deep shadow"
+    >
+      <X size={18} aria-hidden="true" />
+    </button>
+  )
 
   return (
     <div>
-      <label className="block text-sm font-semibold text-gray-700 mb-2">Documentation</label>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
-        {visibleDocs.map((doc) => (
-          <div key={doc.id} className="relative group aspect-square rounded-xl overflow-hidden border border-gray-200">
-            <img
-              src={getSupabaseImageUrl(doc.image_url)}
-              alt={doc.caption || ''}
-              className="w-full h-full object-cover"
-            />
-            <button
-              type="button"
-              onClick={() => onDelete(doc.id)}
-              className="absolute top-2 right-2 bg-red-500 text-white p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
-            >
-              <X size={12} />
-            </button>
-          </div>
-        ))}
-        {stagedFiles.map((staged) => (
-          <div
-            key={staged.id}
-            className="relative group aspect-square rounded-xl overflow-hidden border-2 border-dashed border-primary/40"
-          >
-            <img
-              src={staged.previewUrl}
-              alt={staged.file.name}
-              className="w-full h-full object-cover"
-            />
-            <span className="absolute bottom-1.5 left-1.5 bg-primary text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-              New
-            </span>
-            <button
-              type="button"
-              onClick={() => onDeleteStaged(staged.id)}
-              className="absolute top-2 right-2 bg-red-500 text-white p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
-            >
-              <X size={12} />
-            </button>
-          </div>
-        ))}
+      <p className="mb-3 text-[13px] text-muted">{admin.form.documentationHint}</p>
+      <div className="mb-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
+        {visible.map((doc) => {
+          n += 1
+          return (
+            <div key={doc.id} className="relative aspect-square overflow-hidden rounded-xl border border-line">
+              <img src={getSupabaseImageUrl(doc.image_url)} alt="" loading="lazy" className="h-full w-full object-cover" />
+              {removeBtn(admin.form.removePhoto(n), () => onRemove(doc.id))}
+            </div>
+          )
+        })}
+        {staged.map((s) => {
+          n += 1
+          return (
+            <div key={s.id} className="relative aspect-square overflow-hidden rounded-xl border-2 border-dashed border-primary/50">
+              <img src={s.previewUrl} alt="" className="h-full w-full object-cover" />
+              <span className="absolute bottom-1.5 left-1.5 rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-white">
+                {admin.form.newPhoto}
+              </span>
+              {removeBtn(admin.form.removePhoto(n), () => onRemoveStaged(s.id))}
+            </div>
+          )
+        })}
       </div>
-      <label className="cursor-pointer">
-        <span className="block px-4 py-2.5 text-sm font-semibold text-primary bg-primary/5 border border-primary/20 rounded-xl hover:bg-primary/10 transition-colors text-center">
-          {processing ? 'Processing...' : 'Upload Documentation'}
-        </span>
-        <input
-          type="file"
-          accept="image/*"
-          multiple
-          onChange={handleFiles}
-          className="hidden"
-          disabled={processing}
-        />
+      <label htmlFor="doc-input" className={`${btn.secondary} cursor-pointer`}>
+        {processing ? admin.form.uploading : admin.form.addPhotos}
       </label>
-      {error && <p className="text-xs text-red-500 mt-2">{error}</p>}
-      {hasChanges && (
-        <p className="text-xs text-amber-600 mt-2">
-          Unsaved changes — click &quot;Update Event&quot; to save, or &quot;Cancel&quot; to discard.
-        </p>
-      )}
+      <input id="doc-input" type="file" accept="image/*" multiple onChange={handleFiles} disabled={processing} className="sr-only" />
+      {error && <p className="mt-1 text-[13px] font-semibold text-accent-deep">{error}</p>}
     </div>
   )
 }

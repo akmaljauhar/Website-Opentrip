@@ -1,7 +1,7 @@
 /**
  * usePublicEvents — loads every published event once and splits it into
  * upcoming (nearest first) and past (latest first) using the event dates.
- * Admin pages keep using useEvents, which filters by status only.
+ * Admin pages read all events through lib/adminData.ts.
  */
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'

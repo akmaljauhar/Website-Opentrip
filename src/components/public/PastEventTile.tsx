@@ -4,7 +4,7 @@
  */
 import { Link } from 'react-router-dom'
 import EventImage from './EventImage'
-import { formatMonthYear, lastDate, shortTitle } from '../../lib/events'
+import { formatMonthYear, lastDate, displayName } from '../../lib/events'
 import type { EventWithDetails } from '../../types'
 
 export default function PastEventTile({ event, priority }: { event: EventWithDetails; priority?: boolean }) {
@@ -22,7 +22,7 @@ export default function PastEventTile({ event, priority }: { event: EventWithDet
         priority={priority}
       />
       <p className="text-sm font-bold text-ink group-hover:text-primary md:text-base">
-        {shortTitle(event.title)}
+        {displayName(event)}
         {when && <span className="font-medium text-muted"> · {formatMonthYear(when)}</span>}
       </p>
     </Link>

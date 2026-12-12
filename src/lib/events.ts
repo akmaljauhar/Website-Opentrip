@@ -116,10 +116,11 @@ export function minPrice(routes: EventRoute[] | undefined): number | undefined {
   return prices.length ? Math.min(...prices) : undefined
 }
 
-/** Routes grouped by city, cities in the order the admin entered them. */
+/** Routes grouped by city, cities in the order the admin arranged them. */
 export function routesByCity(routes: EventRoute[] | undefined): [string, EventRoute[]][] {
   const map = new Map<string, EventRoute[]>()
-  for (const r of routes ?? []) {
+  const ordered = [...(routes ?? [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+  for (const r of ordered) {
     const city = r.city || 'Lainnya'
     if (!map.has(city)) map.set(city, [])
     map.get(city)!.push(r)
@@ -137,4 +138,20 @@ export function shortTitle(title: string): string {
     .replace(/\s+jakarta\s*$/i, '')
     .trim()
   return short || title
+}
+
+/** Name for cards: the admin's short artist name, else the title without "Open Trip Konser … Jakarta". */
+export function displayName(event: EventWithDetails): string {
+  return event.artist_name?.trim() || shortTitle(event.title)
+}
+
+export type RegistrationState = 'open' | 'full' | 'closed' | 'past' | 'none'
+
+/** Whether people can still register, and if not, why. */
+export function registrationState(event: EventWithDetails, today = todayInJakarta()): RegistrationState {
+  if (isPast(event, today)) return 'past'
+  if (event.is_full) return 'full'
+  if (event.registration_deadline && event.registration_deadline < today) return 'closed'
+  if (!event.google_form_url) return 'none'
+  return 'open'
 }
