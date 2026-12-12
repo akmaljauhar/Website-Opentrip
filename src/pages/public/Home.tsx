@@ -6,14 +6,14 @@
 import { Link } from 'react-router-dom'
 import { usePublicEvents } from '../../hooks/usePublicEvents'
 import FeaturedEvent from '../../components/public/FeaturedEvent'
-import EventTicket from '../../components/public/EventTicket'
+import EventCard from '../../components/public/EventCard'
 import PastEventTile from '../../components/public/PastEventTile'
 import HowToJoin from '../../components/public/HowToJoin'
-import { BlockSkeleton, TicketSkeleton } from '../../components/public/Skeleton'
+import { BlockSkeleton, CardSkeleton } from '../../components/public/Skeleton'
 import { site } from '../../content/site'
 import { usePageMeta } from '../../hooks/usePageMeta'
 
-const NEXT_COUNT = 4
+const NEXT_COUNT = 3
 const PAST_COUNT = 4
 
 export default function Home() {
@@ -36,32 +36,30 @@ export default function Home() {
           {site.home.upcomingHeading}
         </h2>
         {loading ? (
-          <div className="grid gap-4 md:grid-cols-3 md:gap-6">
-            <div className="min-w-0 md:col-span-2">
-              <BlockSkeleton />
-            </div>
-            <TicketSkeleton count={4} />
+          <div className="flex flex-col gap-5">
+            <BlockSkeleton ratio="16 / 7" />
+            <CardSkeleton count={NEXT_COUNT} />
           </div>
         ) : !nearest ? (
           <p className="rounded-2xl border border-line bg-white p-6 text-muted">{site.home.noUpcoming}</p>
         ) : (
-          <div className="grid gap-4 md:grid-cols-3 md:gap-6">
-            <div className="min-w-0 md:col-span-2">
-              <FeaturedEvent event={nearest} />
-            </div>
-            <div className="flex min-w-0 flex-col gap-3">
-              {next.map((e) => (
-                <EventTicket key={e.id} event={e} />
-              ))}
-              {upcoming.length > 1 && (
-                <Link
-                  to="/events"
-                  className="flex h-12 items-center justify-center rounded-2xl border-[1.5px] border-primary font-bold text-primary hover:bg-tint"
-                >
-                  {site.home.allUpcoming}
-                </Link>
-              )}
-            </div>
+          <div className="flex flex-col gap-5 md:gap-6">
+            <FeaturedEvent event={nearest} />
+            {next.length > 0 && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 md:gap-5">
+                {next.map((e) => (
+                  <EventCard key={e.id} event={e} />
+                ))}
+              </div>
+            )}
+            {upcoming.length > 1 + NEXT_COUNT && (
+              <Link
+                to="/events"
+                className="flex h-12 items-center justify-center self-center rounded-2xl border-[1.5px] border-primary px-8 font-bold text-primary hover:bg-tint"
+              >
+                {site.home.allUpcoming}
+              </Link>
+            )}
           </div>
         )}
       </section>
