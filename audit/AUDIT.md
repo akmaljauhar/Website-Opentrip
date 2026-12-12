@@ -65,3 +65,16 @@ Aturan database memberi hak edit kepada **semua akun yang login**. Kalau "Allow 
 - Best practices 100 di hampir semua halaman.
 - JavaScript ringan (TBT 10–50 ms). Masalahnya ada di gambar, bukan di kode.
 - Alur pendaftaran lewat Google Form jelas dan konsisten.
+
+## Skor sesudah revamp
+
+Diukur 2026-12-12 di situs live (commit `d0ea82b`), Lighthouse 12 mobile. Laporan mentah di `audit/lighthouse/after/`.
+
+| Halaman | Performance HP | Accessibility | Best practices | SEO | LCP HP | Berat halaman |
+|---|---|---|---|---|---|---|
+| Home | 83 | 100 | 100 | 100 | 4,0 dtk | 0,6 MB |
+| /events | 89 | 100 | 100 | 100 | 3,3 dtk | 0,6 MB |
+| Detail (BTS) | 89 | 100 | 100 | 100 | 3,6 dtk | 0,4 MB |
+| /past-events | 77 | 100 | 100 | 100 | 3,2 dtk | 0,4 MB |
+
+Performance belum mencapai target 95. Gambar utama baru diketahui browser setelah data event selesai diambil dari Supabase (sekitar 3 detik pada simulasi 4G lambat), dan kode admin masih ikut terunduh di halaman publik.

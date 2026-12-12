@@ -4,7 +4,7 @@
  * with every component that asks. Empty values and "-" count as not set.
  */
 import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { fetchSiteSettingRows } from '../lib/publicApi'
 
 export interface SiteSettings {
   logo_url?: string
@@ -21,16 +21,23 @@ const listeners = new Set<(s: SiteSettings) => void>()
 
 function loadSettings(): Promise<SiteSettings> {
   if (!cache) {
-    cache = Promise.resolve(supabase.from('site_settings').select('key, value')).then(({ data }) => {
-      const out: Record<string, string> = {}
-      for (const row of data ?? []) {
-        const value = String(row.value ?? '').trim()
-        if (value && value !== '-') out[row.key] = value
-      }
-      return out as SiteSettings
-    })
+    cache = fetchSiteSettingRows()
+      .catch(() => [])
+      .then((rows) => {
+        const out: Record<string, string> = {}
+        for (const row of rows) {
+          const value = String(row.value ?? '').trim()
+          if (value && value !== '-') out[row.key] = value
+        }
+        return out as SiteSettings
+      })
   }
   return cache
+}
+
+/** Starts the settings request early (main.tsx); later calls share it. */
+export function preloadSiteSettings() {
+  void loadSettings()
 }
 
 export function useSiteSettings(): SiteSettings {

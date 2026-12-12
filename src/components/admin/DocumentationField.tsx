@@ -4,8 +4,8 @@
  */
 import { useState } from 'react'
 import { X } from 'lucide-react'
-import { publicImageUrl } from '../../lib/supabase'
-import { normalizeImageFile } from '../../lib/images'
+import { publicImageUrl } from '../../lib/publicApi'
+import { normalizeImageFile } from '../../lib/uploadImage'
 import { admin } from '../../content/admin'
 import { btn } from './styles'
 import type { EventDocumentation } from '../../types'

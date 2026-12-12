@@ -3,7 +3,8 @@
  * Each Supabase call checks its error and throws a readable Indonesian
  * message (content/admin.ts → errors), so the page can show what went wrong.
  */
-import { supabase, storage, EVENT_WITH_DETAILS } from './supabase'
+import { supabase, storage } from './supabase'
+import { EVENT_WITH_DETAILS } from './queries'
 import { IMAGE_WIDTHS } from './images'
 import { admin } from '../content/admin'
 import type { EventStatus, EventWithDetails } from '../types'

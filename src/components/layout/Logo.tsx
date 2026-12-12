@@ -3,7 +3,7 @@
  * with a text wordmark while it loads or if it is missing.
  */
 import { useState } from 'react'
-import { publicImageUrl } from '../../lib/supabase'
+import { publicImageUrl } from '../../lib/publicApi'
 import { useSiteSettings } from '../../hooks/useSiteSettings'
 
 interface LogoProps {

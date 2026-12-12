@@ -5,7 +5,7 @@
  */
 import { useState } from 'react'
 import { ImagePlus } from 'lucide-react'
-import { publicImageUrl } from '../../lib/supabase'
+import { publicImageUrl } from '../../lib/publicApi'
 import { uploadImage } from '../../lib/uploadImage'
 import { errorMessage } from '../../lib/errors'
 import { admin } from '../../content/admin'
