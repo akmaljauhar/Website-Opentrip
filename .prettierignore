@@ -1,0 +1,7 @@
+dist
+.wrangler
+audit
+public
+package-lock.json
+supabase
+*.md

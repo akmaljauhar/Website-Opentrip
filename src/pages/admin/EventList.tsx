@@ -3,71 +3,42 @@
  * with search, nearest date first (latest first for finished ones),
  * and delete that reports failures.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, Search } from 'lucide-react'
 import { admin } from '../../content/admin'
-import { DeleteDialog } from '../../components/admin/EventFormParts'
+import DeleteDialog from '../../components/admin/DeleteDialog'
 import EventRow from '../../components/admin/EventRow'
-import { Notice, PageTitle, btn, inputClass } from '../../components/admin/ui'
-import { deleteEvent, fetchAllEvents, setEventStatus } from '../../lib/adminData'
+import { Notice, PageTitle } from '../../components/admin/ui'
+import { btn, inputClass } from '../../components/admin/styles'
+import { useAdminEvents } from '../../hooks/useAdminEvents'
 import { firstDate } from '../../lib/events'
 import type { EventStatus, EventWithDetails } from '../../types'
 
+const NO_DATE = '9999'
+
 export default function EventList({ status }: { status: EventStatus }) {
-  const [events, setEvents] = useState<EventWithDetails[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const { events, loading, error, markPast, remove } = useAdminEvents()
   const [query, setQuery] = useState('')
   const [target, setTarget] = useState<EventWithDetails | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  const load = useCallback(async () => {
-    try {
-      setEvents(await fetchAllEvents())
-      setError(null)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    }
-    setLoading(false)
-  }, [])
-
-  useEffect(() => {
-    setLoading(true)
-    load()
-  }, [load, status])
+  const [deleting, setDeleting] = useState(false)
 
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const needle = query.trim().toLowerCase()
     return events
-      .filter((e) => e.status === status && (!q || e.title.toLowerCase().includes(q)))
+      .filter((e) => e.status === status && (!needle || e.title.toLowerCase().includes(needle)))
       .sort((a, b) => {
-        const cmp = (firstDate(a) ?? '9999').localeCompare(firstDate(b) ?? '9999')
-        return status === 'past' ? -cmp : cmp
+        const order = (firstDate(a) ?? NO_DATE).localeCompare(firstDate(b) ?? NO_DATE)
+        return status === 'past' ? -order : order
       })
   }, [events, status, query])
 
-  const handleDelete = async () => {
+  const confirmDelete = async () => {
     if (!target) return
-    setBusy(true)
-    try {
-      await deleteEvent(target.id)
-      setTarget(null)
-      await load()
-    } catch (e) {
-      setTarget(null)
-      setError(e instanceof Error ? e.message : String(e))
-    }
-    setBusy(false)
-  }
-
-  const markPast = async (id: string) => {
-    try {
-      await setEventStatus(id, 'past')
-      await load()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    }
+    setDeleting(true)
+    await remove(target.id)
+    setTarget(null)
+    setDeleting(false)
   }
 
   return (
@@ -84,10 +55,21 @@ export default function EventList({ status }: { status: EventStatus }) {
 
       <div className="relative mb-4">
         <label htmlFor="event-search" className="sr-only">
-          Cari event
+          {admin.list.search}
         </label>
-        <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
-        <input id="event-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari judul event…" className={`${inputClass} pl-10`} />
+        <Search
+          size={18}
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+          aria-hidden="true"
+        />
+        <input
+          id="event-search"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={admin.list.searchPlaceholder}
+          className={`${inputClass} pl-10`}
+        />
       </div>
 
       {error && (
@@ -103,7 +85,9 @@ export default function EventList({ status }: { status: EventStatus }) {
           ))}
         </div>
       ) : shown.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-line bg-white p-8 text-center text-muted">{admin.list.empty}</p>
+        <p className="rounded-2xl border border-dashed border-line bg-white p-8 text-center text-muted">
+          {admin.list.empty}
+        </p>
       ) : (
         <ul className="flex flex-col gap-3">
           {shown.map((e) => (
@@ -112,7 +96,13 @@ export default function EventList({ status }: { status: EventStatus }) {
         </ul>
       )}
 
-      <DeleteDialog isOpen={!!target} title={target?.title ?? ''} busy={busy} onClose={() => setTarget(null)} onConfirm={handleDelete} />
+      <DeleteDialog
+        isOpen={!!target}
+        title={target?.title ?? ''}
+        busy={deleting}
+        onClose={() => setTarget(null)}
+        onConfirm={confirmDelete}
+      />
     </div>
   )
 }

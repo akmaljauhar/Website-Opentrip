@@ -10,7 +10,9 @@ import EventCard from '../../components/public/EventCard'
 import PastEventTile from '../../components/public/PastEventTile'
 import HowToJoin from '../../components/public/HowToJoin'
 import { BlockSkeleton, CardSkeleton } from '../../components/public/Skeleton'
+import { MapPin, CalendarDays, Tag } from 'lucide-react'
 import { site } from '../../content/site'
+import { formatRupiah, minPrice } from '../../lib/events'
 import { usePageMeta } from '../../hooks/usePageMeta'
 
 const NEXT_COUNT = 3
@@ -21,14 +23,31 @@ export default function Home() {
   usePageMeta()
   const [nearest, ...rest] = upcoming
   const next = rest.slice(0, NEXT_COUNT)
+  const allRoutes = upcoming.flatMap((e) => e.event_routes ?? [])
+  const cityTotal = new Set(allRoutes.map((r) => r.city.trim().toLowerCase()).filter(Boolean)).size
+  const lowest = minPrice(allRoutes)
+  const facts = [
+    cityTotal > 0 && { icon: MapPin, text: site.home.citiesChip(cityTotal) },
+    upcoming.length > 0 && { icon: CalendarDays, text: site.home.tripsChip(upcoming.length) },
+    lowest !== undefined && { icon: Tag, text: site.home.priceChip(formatRupiah(lowest)) },
+  ].filter(Boolean) as { icon: typeof MapPin; text: string }[]
 
   return (
     <div className="mx-auto max-w-6xl px-5 md:px-8">
-      <section className="pb-2 pt-6 md:pt-11">
-        <h1 className="max-w-3xl text-[30px] font-extrabold leading-[1.15] text-primary md:text-[52px] md:leading-[1.1]">
-          {site.home.title}
+      <section className="pb-2 pt-8 md:pt-[52px]">
+        <h1 className="text-[clamp(22px,6.3vw,30px)] font-extrabold leading-[1.15] text-primary md:text-[52px] md:leading-[1.1]">
+          <span className="block whitespace-nowrap">{site.home.titleLead}</span>
+          <span className="block text-accent-dark">{site.home.titleAccent}</span>
         </h1>
-        <p className="mt-2.5 text-base text-muted md:text-lg">{site.home.intro}</p>
+        <p className="sr-only">{site.home.intro}</p>
+        <ul className="mt-4 flex min-h-8 flex-wrap gap-1.5 md:gap-2" aria-label={site.home.factsLabel}>
+          {facts.map(({ icon: Icon, text }) => (
+            <li key={text} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-[13px] font-semibold text-ink md:px-3.5 md:text-sm">
+              <Icon size={14} className="text-primary" aria-hidden="true" />
+              {text}
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section aria-labelledby="upcoming" className="py-5 md:py-8">
@@ -69,7 +88,7 @@ export default function Home() {
       </div>
 
       {past.length > 0 && (
-        <section aria-labelledby="past" className="py-8 md:py-14">
+        <section aria-labelledby="past" className="pb-8 pt-6 md:pb-14 md:pt-8">
           <div className="mb-4 flex items-end justify-between gap-4 md:mb-5">
             <h2 id="past" className="text-[22px] font-extrabold text-primary md:text-[28px]">
               {site.home.pastHeading}

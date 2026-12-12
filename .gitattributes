@@ -1,0 +1,2 @@
+# Keep LF line endings in the repository and on disk (matches Prettier).
+* text=auto eol=lf

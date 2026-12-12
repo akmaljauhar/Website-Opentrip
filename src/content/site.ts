@@ -22,13 +22,22 @@ export const site = {
     { to: '/past-events', label: 'Trip sebelumnya' },
   ],
   navContactLabel: 'Chat admin',
+  navLabel: 'Utama',
   menuOpenLabel: 'Buka menu',
   menuCloseLabel: 'Tutup menu',
   homeLinkLabel: 'Citravel, ke beranda',
 
   home: {
     title: 'Berangkat konser bareng, dari kotamu.',
+    titleLead: 'Berangkat konser bareng,',
+    titleAccent: 'dari kotamu.',
     intro: 'Open trip ke konser di Jakarta, dengan titik jemput di Jabodetabek.',
+    citiesChip: (n: number) => `Jemput dari ${n} kota`,
+    tripsChip: (n: number) => `${n} jadwal konser`,
+    priceChip: (p: string) => `Mulai ${p}`,
+    cities: (n: number) => `${n} kota`,
+    factsLabel: 'Sekilas',
+    priceFrom: (price: string) => `mulai ${price}`,
     nearestBadge: 'Paling dekat',
     nearestCta: 'Lihat rute & daftar',
     upcomingHeading: 'Jadwal trip',
@@ -58,6 +67,7 @@ export const site = {
     title: 'Trip sebelumnya',
     intro: 'Konser yang sudah kami datangi bareng peserta.',
     empty: 'Belum ada trip sebelumnya.',
+    photos: (n: number) => `${n} foto`,
   },
 
   detail: {
@@ -68,6 +78,7 @@ export const site = {
     venue: 'Venue',
     about: 'Tentang trip ini',
     pickup: 'Pilih titik jemput',
+    cityPickerLabel: 'Kota',
     pickupPast: 'Titik jemput',
     priceFromShort: 'mulai',
     register: 'Daftar sekarang',

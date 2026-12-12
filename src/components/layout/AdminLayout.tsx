@@ -6,10 +6,21 @@
  */
 import { useEffect, useState } from 'react'
 import { Outlet, Navigate, NavLink, Link, useLocation } from 'react-router-dom'
-import { LayoutDashboard, CalendarCheck, FilePen, History, Settings, LogOut, Menu, X, ExternalLink, Plus } from 'lucide-react'
+import {
+  LayoutDashboard,
+  CalendarCheck,
+  FilePen,
+  History,
+  Settings,
+  LogOut,
+  Menu,
+  X,
+  ExternalLink,
+  Plus,
+} from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { admin } from '../../content/admin'
-import { btn } from '../admin/ui'
+import { btn } from '../admin/styles'
 import Logo from './Logo'
 
 const icons = [LayoutDashboard, CalendarCheck, FilePen, History, Settings]
@@ -17,9 +28,9 @@ const icons = [LayoutDashboard, CalendarCheck, FilePen, History, Settings]
 export default function AdminLayout() {
   const { isAdmin, loading, logout } = useAuth()
   const location = useLocation()
-  const [menuOpen, setMenuOpen] = useState(false)
-
-  useEffect(() => setMenuOpen(false), [location.pathname])
+  // The menu belongs to the page it was opened on, so it closes after navigating.
+  const [menuOpenOn, setMenuOpenOn] = useState<string | null>(null)
+  const menuOpen = menuOpenOn === location.pathname
 
   useEffect(() => {
     let meta = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
@@ -69,7 +80,7 @@ export default function AdminLayout() {
     <div className="min-h-screen bg-surface font-sans text-ink">
       <header className="sticky top-0 z-50 border-b border-line bg-white">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
-          <Link to="/admin" className="flex items-center gap-2" aria-label="Admin Citravel — ringkasan">
+          <Link to="/admin" className="flex items-center gap-2" aria-label={admin.homeLabel}>
             <Logo className="h-8 w-auto" />
             <span className="rounded-full bg-tint px-2.5 py-0.5 text-xs font-bold text-primary">Admin</span>
           </Link>
@@ -84,7 +95,7 @@ export default function AdminLayout() {
             </div>
             <button
               type="button"
-              onClick={() => setMenuOpen((o) => !o)}
+              onClick={() => setMenuOpenOn(menuOpen ? null : location.pathname)}
               aria-expanded={menuOpen}
               aria-controls="admin-nav-mobile"
               aria-label={menuOpen ? admin.menuClose : admin.menuOpen}
@@ -95,7 +106,11 @@ export default function AdminLayout() {
           </div>
         </div>
         {menuOpen && (
-          <nav id="admin-nav-mobile" aria-label="Menu admin" className="border-t border-line bg-white px-4 py-3 md:hidden">
+          <nav
+            id="admin-nav-mobile"
+            aria-label={admin.menuLabel}
+            className="border-t border-line bg-white px-4 py-3 md:hidden"
+          >
             {nav}
             <div className="mt-2 flex gap-2 border-t border-line pt-2">
               <Link to="/" target="_blank" className={`${btn.ghost} flex-1`}>
@@ -111,7 +126,7 @@ export default function AdminLayout() {
 
       <div className="mx-auto flex max-w-7xl gap-8 px-4 py-6 sm:px-6 lg:px-8">
         <aside className="hidden w-52 shrink-0 md:block">
-          <nav aria-label="Menu admin" className="sticky top-24">
+          <nav aria-label={admin.menuLabel} className="sticky top-24">
             <Link to="/admin/events/new" className={`${btn.primary} mb-4 w-full`}>
               <Plus size={18} aria-hidden="true" /> {admin.newEvent}
             </Link>

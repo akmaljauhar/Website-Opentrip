@@ -51,8 +51,7 @@ function toDate(iso: string): Date {
   return new Date(`${iso}T12:00:00Z`)
 }
 
-const fmt = (opts: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat(site.locale, { timeZone: 'UTC', ...opts })
+const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(site.locale, { timeZone: 'UTC', ...opts })
 
 /** "JAN" style short month for date blocks. */
 export function monthShort(iso: string): string {
@@ -138,6 +137,11 @@ export function shortTitle(title: string): string {
     .replace(/\s+jakarta\s*$/i, '')
     .trim()
   return short || title
+}
+
+/** "11 kota" — how many cities have a pickup point. */
+export function cityCount(event: EventWithDetails): number {
+  return new Set((event.event_routes ?? []).map((r) => r.city.trim().toLowerCase()).filter(Boolean)).size
 }
 
 /** Name for cards: the admin's short artist name, else the title without "Open Trip Konser … Jakarta". */

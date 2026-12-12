@@ -9,8 +9,10 @@
  * Display (public): when a URL ends in -w1200.webp, the other two widths are
  * offered through srcset so a phone downloads the small one. Older images
  * uploaded before this change have no versions and are shown as they are.
+ *
+ * HEIC photos from iPhones are converted to JPEG first (normalizeImageFile).
  */
-import { getSupabaseImageUrl } from './supabase'
+import { publicImageUrl } from './supabase'
 
 export const IMAGE_WIDTHS = [480, 800, 1200] as const
 const LARGEST = IMAGE_WIDTHS[IMAGE_WIDTHS.length - 1]
@@ -18,7 +20,7 @@ const VARIANT_RE = new RegExp(`-w${LARGEST}\\.(webp|jpg)$`)
 
 /** src, srcSet and sizes for an <img>. */
 export function responsiveImage(path: string | null | undefined, sizes: string) {
-  const src = getSupabaseImageUrl(path ?? '')
+  const src = publicImageUrl(path)
   const match = src.match(VARIANT_RE)
   if (!match) return { src, sizes: undefined, srcSet: undefined }
   const ext = match[1]
@@ -85,4 +87,18 @@ export function fileStem(name: string): string {
       .replace(/^-+|-+$/g, '')
       .slice(0, 60) || 'image'
   )
+}
+
+const WEB_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/svg+xml']
+
+function isHeic(file: File): boolean {
+  return file.type === 'image/heic' || file.type === 'image/heif' || /\.hei[cf]$/i.test(file.name)
+}
+
+/** Converts iPhone HEIC/HEIF photos to JPEG; any other file is returned unchanged. */
+export async function normalizeImageFile(file: File): Promise<File> {
+  if (WEB_IMAGE_TYPES.includes(file.type) || !isHeic(file)) return file
+  const heic2any = (await import('heic2any')).default
+  const blob = (await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.9 })) as Blob
+  return new File([blob], file.name.replace(/\.hei[cf]$/i, '.jpg'), { type: 'image/jpeg' })
 }

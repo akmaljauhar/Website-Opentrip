@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 /* Plus Jakarta Sans, self-hosted (latin subset, variable weight 200–800).
    License: public/fonts/PlusJakartaSans-OFL.txt. Preloaded in index.html. */
@@ -20,11 +20,10 @@
   --color-primary-light: #1e0a8a;
   --color-primary-dark: #0f0450;
   --color-accent: #f72b2f;
-  --color-accent-light: #ff4d50;
   --color-accent-dark: #d91f23;
   --color-accent-deep: #b0151a;
   --color-surface: #f8f9fc;
-  --color-card: #faf9f7;
+  --color-page: #faf9f7;
 
   --color-ink: #1a1a2e;
   --color-muted: #5b5675;
@@ -36,16 +35,61 @@
 
 body {
   @apply antialiased;
-  background-color: #faf9f7;
-  color: #1a1a2e;
+  /* Soft navy glow at the top right so the glass navbar has colour to blur. */
+  background: radial-gradient(52rem 26rem at 88% -6rem, rgb(21 6 106 / 0.09), transparent 70%), var(--color-page);
+  background-repeat: no-repeat;
+  color: var(--color-ink);
+}
+
+/* Glass ("bubble") surfaces, used only for things that float over content:
+   the navbar, the phone register bar and small labels on photos.
+   Opacity is high enough that text keeps WCAG AA contrast over any image. */
+@utility glass {
+  background-color: rgb(255 255 255 / 0.72);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgb(255 255 255 / 0.8);
+  box-shadow:
+    0 10px 30px -10px rgb(21 6 106 / 0.18),
+    inset 0 1px 0 rgb(255 255 255 / 0.9);
+}
+
+@utility glass-dark {
+  background-color: rgb(15 4 80 / 0.7);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  border: 1px solid rgb(255 255 255 / 0.28);
+  color: #ffffff;
+}
+
+/* People who ask for less transparency, and browsers without blur, get solid surfaces. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background-color: #ffffff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .glass-dark {
+    background-color: #15066a;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background-color: #ffffff;
+  }
+  .glass-dark {
+    background-color: #15066a;
+  }
 }
 
 ::selection {
-  background-color: #15066a;
+  background-color: var(--color-primary);
   color: #ffffff;
 }
 
 :focus-visible {
-  outline: 3px solid #15066a;
+  outline: 3px solid var(--color-primary);
   outline-offset: 2px;
 }

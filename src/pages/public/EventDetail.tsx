@@ -4,10 +4,10 @@
  * pickup points by city, documentation photos, and a register bar that
  * stays at the bottom of the screen on phones.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ExternalLink, Check } from 'lucide-react'
-import { useEvent } from '../../hooks/useEvent'
+import { usePublicEvent } from '../../hooks/usePublicEvent'
 import { usePageMeta } from '../../hooks/usePageMeta'
 import EventImage from '../../components/public/EventImage'
 import PickupPicker from '../../components/public/PickupPicker'
@@ -26,13 +26,10 @@ import {
 import { site } from '../../content/site'
 
 export default function EventDetail() {
-  const { event, loading, error } = useEvent()
+  const { event, loading, error } = usePublicEvent()
   const groups = useMemo(() => routesByCity(event?.event_routes), [event])
-  const [city, setCity] = useState('')
-
-  useEffect(() => {
-    if (groups.length && !groups.some(([c]) => c === city)) setCity(groups[0][0])
-  }, [groups, city])
+  const [chosenCity, setCity] = useState('')
+  const city = groups.some(([c]) => c === chosenCity) ? chosenCity : (groups[0]?.[0] ?? '')
 
   usePageMeta(event?.title, event ? `${event.title} · ${formatDateRange(event)}` : undefined)
 
@@ -74,7 +71,7 @@ export default function EventDetail() {
       href={event.google_form_url!}
       target="_blank"
       rel="noopener noreferrer"
-      className={`inline-flex items-center justify-center gap-2 rounded-xl bg-accent-dark font-bold text-white hover:bg-accent-deep ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-full bg-accent-dark font-bold text-white hover:bg-accent-deep ${className}`}
     >
       {site.detail.register}
       <ExternalLink size={16} aria-hidden="true" />
@@ -83,7 +80,7 @@ export default function EventDetail() {
   )
 
   return (
-    <div className={canRegister ? 'pb-24 md:pb-0' : ''}>
+    <div className={canRegister ? 'pb-28 md:pb-0' : ''}>
       <div className="mx-auto max-w-6xl px-5 pt-4 md:px-8 md:pt-8">
         <Link
           to={past ? '/past-events' : '/events'}
@@ -215,7 +212,7 @@ export default function EventDetail() {
       </div>
 
       {canRegister && (
-        <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-line bg-white px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 md:hidden">
+        <div className="glass fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 flex items-center gap-3 rounded-[28px] py-2.5 pl-5 pr-2.5 md:hidden">
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs text-muted">
               {city ? `${city} · ${site.detail.priceFromShort}` : site.detail.priceFrom}

@@ -8,21 +8,10 @@ import { Calendar, MapPin, ExternalLink } from 'lucide-react'
 import EventImage from '../public/EventImage'
 import { admin } from '../../content/admin'
 import { formatDateRange, formatRupiah, isPast, minPrice } from '../../lib/events'
-import { Badge, btn } from './ui'
+import { eventProblems } from '../../lib/eventProblems'
+import { Badge } from './ui'
+import { btn } from './styles'
 import type { EventWithDetails } from '../../types'
-
-/** What is missing before an event can be shown properly. */
-export function eventProblems(e: EventWithDetails): string[] {
-  const out: string[] = []
-  if (e.status === 'open' && isPast(e)) out.push(admin.datePassed)
-  if (e.status === 'open') {
-    if (!e.google_form_url) out.push('Belum ada link Google Form')
-    if (!e.poster_url) out.push('Belum ada poster')
-    if (!e.event_dates?.length) out.push('Belum ada tanggal')
-    if (!e.event_routes?.length) out.push('Belum ada titik jemput')
-  }
-  return out
-}
 
 interface Props {
   event: EventWithDetails
@@ -39,7 +28,13 @@ export default function EventRow({ event: e, onDelete, onMarkPast, compact }: Pr
 
   return (
     <li className="flex gap-3 rounded-2xl border border-line bg-white p-3 sm:gap-4">
-      <EventImage path={e.thumbnail_url || e.poster_url} alt="" ratio="3 / 2" sizes="128px" className="w-24 shrink-0 self-start rounded-xl sm:w-32" />
+      <EventImage
+        path={e.thumbnail_url || e.poster_url}
+        alt=""
+        ratio="3 / 2"
+        sizes="128px"
+        className="w-24 shrink-0 self-start rounded-xl sm:w-32"
+      />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={e.status}>{admin.status[e.status].label}</Badge>
@@ -56,23 +51,36 @@ export default function EventRow({ event: e, onDelete, onMarkPast, compact }: Pr
         </h3>
         <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
           <span className="inline-flex items-center gap-1">
-            <Calendar size={14} aria-hidden="true" /> {e.event_dates?.length ? formatDateRange(e) : 'Tanpa tanggal'}
+            <Calendar size={14} aria-hidden="true" /> {e.event_dates?.length ? formatDateRange(e) : admin.row.noDate}
           </span>
           <span className="inline-flex items-center gap-1">
-            <MapPin size={14} aria-hidden="true" /> {e.event_routes?.length ?? 0} titik jemput
-            {from ? ` · mulai ${formatRupiah(from)}` : ''}
+            <MapPin size={14} aria-hidden="true" /> {admin.row.pickups(e.event_routes?.length ?? 0)}
+            {from ? admin.row.from(formatRupiah(from)) : ''}
           </span>
         </p>
         {!compact && (
           <div className="mt-2 flex flex-wrap gap-1">
-            <Link to={`/admin/events/edit/${e.id}`} className={`${btn.secondary} min-h-10 px-3`} aria-label={`${admin.list.edit} ${e.title}`}>
+            <Link
+              to={`/admin/events/edit/${e.id}`}
+              className={`${btn.secondary} min-h-10 px-3`}
+              aria-label={`${admin.list.edit} ${e.title}`}
+            >
               {admin.list.edit}
             </Link>
-            <Link to={`/admin/events/new?from=${e.id}`} className={`${btn.ghost} min-h-10 px-3`} aria-label={`${admin.list.duplicate} ${e.title}`}>
+            <Link
+              to={`/admin/events/new?from=${e.id}`}
+              className={`${btn.ghost} min-h-10 px-3`}
+              aria-label={`${admin.list.duplicate} ${e.title}`}
+            >
               {admin.list.duplicate}
             </Link>
             {e.status !== 'draft' && (
-              <Link to={publicPath} target="_blank" className={`${btn.ghost} min-h-10 px-3`} aria-label={`${admin.list.view} ${e.title} di situs`}>
+              <Link
+                to={publicPath}
+                target="_blank"
+                className={`${btn.ghost} min-h-10 px-3`}
+                aria-label={admin.row.viewOnSite(e.title)}
+              >
                 {admin.list.view} <ExternalLink size={14} aria-hidden="true" />
               </Link>
             )}
@@ -82,7 +90,12 @@ export default function EventRow({ event: e, onDelete, onMarkPast, compact }: Pr
               </button>
             )}
             {onDelete && (
-              <button type="button" onClick={onDelete} className={`${btn.dangerGhost} min-h-10 px-3`} aria-label={`${admin.list.delete} ${e.title}`}>
+              <button
+                type="button"
+                onClick={onDelete}
+                className={`${btn.dangerGhost} min-h-10 px-3`}
+                aria-label={`${admin.list.delete} ${e.title}`}
+              >
                 {admin.list.delete}
               </button>
             )}

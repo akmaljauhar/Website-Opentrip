@@ -1,21 +1,33 @@
 /**
- * adminData — data operations used by the admin pages.
- * Every Supabase call here checks its error and throws a readable
- * Indonesian message, so the UI can show what went wrong.
+ * adminData — every database and storage operation used by the admin pages.
+ * Each Supabase call checks its error and throws a readable Indonesian
+ * message (content/admin.ts → errors), so the page can show what went wrong.
  */
-import { supabase } from './supabase'
+import { supabase, storage, EVENT_WITH_DETAILS } from './supabase'
+import { IMAGE_WIDTHS } from './images'
+import { admin } from '../content/admin'
 import type { EventStatus, EventWithDetails } from '../types'
 
-/** Throws a readable error when a Supabase result has one. */
+const msg = admin.errors
+
+/** Unique-key violation in Postgres (e.g. a slug already in use). */
+const UNIQUE_VIOLATION = '23505'
+
+/** Returns the result data, or throws "<what>: <reason>". */
 function check<T>(res: { data: T; error: { message: string; code?: string } | null }, what: string): T {
   if (res.error) {
-    if (res.error.code === '23505') throw new Error(`${what}: alamat link sudah dipakai event lain.`)
+    if (res.error.code === UNIQUE_VIOLATION) throw new Error(`${what}: ${msg.slugInUse}`)
     throw new Error(`${what}: ${res.error.message}`)
   }
   return res.data
 }
 
+const now = () => new Date().toISOString()
+
+// ─── Schema probe ───────────────────────────────────────────────────────────
+
 let detailsProbe: Promise<boolean> | null = null
+
 /**
  * True when migration 005 has been run (the extra event fields exist).
  * Until then the admin hides those fields and never sends them.
@@ -26,34 +38,29 @@ export function hasDetailsFields(): Promise<boolean> {
       supabase.from('events').select('artist_name, includes, notes, is_full, registration_deadline').limit(1)
     ).then(async ({ error }) => {
       if (error) return false
-      const r = await supabase.from('event_routes').select('departure_time, is_full, sort_order').limit(1)
-      return !r.error
+      const routes = await supabase.from('event_routes').select('departure_time, is_full, sort_order').limit(1)
+      return !routes.error
     })
   }
   return detailsProbe
 }
 
+// ─── Events ─────────────────────────────────────────────────────────────────
+
 export async function fetchAllEvents(): Promise<EventWithDetails[]> {
-  const res = await supabase
-    .from('events')
-    .select('*, event_dates(*), event_routes(*), event_documentation(*)')
-    .order('created_at', { ascending: false })
-  return check(res, 'Gagal memuat event') as EventWithDetails[]
+  const res = await supabase.from('events').select(EVENT_WITH_DETAILS).order('created_at', { ascending: false })
+  return check(res, msg.loadEvents) as EventWithDetails[]
 }
 
 export async function fetchEvent(id: string): Promise<EventWithDetails> {
-  const res = await supabase
-    .from('events')
-    .select('*, event_dates(*), event_routes(*), event_documentation(*)')
-    .eq('id', id)
-    .single()
-  return check(res, 'Gagal memuat event') as EventWithDetails
+  const res = await supabase.from('events').select(EVENT_WITH_DETAILS).eq('id', id).single()
+  return check(res, msg.loadEvents) as EventWithDetails
 }
 
 export async function isSlugTaken(slug: string, exceptId?: string): Promise<boolean> {
-  let q = supabase.from('events').select('id').eq('slug', slug)
-  if (exceptId) q = q.neq('id', exceptId)
-  const rows = check(await q, 'Gagal mengecek alamat link') as { id: string }[]
+  let query = supabase.from('events').select('id').eq('slug', slug)
+  if (exceptId) query = query.neq('id', exceptId)
+  const rows = check(await query, msg.checkSlug) as { id: string }[]
   return rows.length > 0
 }
 
@@ -65,6 +72,16 @@ export interface RouteInput {
   departure_time: string
   is_full: boolean
 }
+
+/** A blank pickup point row for the form. */
+export const emptyRoute = (): RouteInput => ({
+  city: '',
+  meeting_point: '',
+  price: 0,
+  price_max: null,
+  departure_time: '',
+  is_full: false,
+})
 
 export interface EventInput {
   id: string
@@ -87,13 +104,34 @@ export interface EventInput {
 }
 
 /**
- * Saves an event with its dates and routes.
- * Old dates/routes are removed only AFTER the new ones are stored, so a
- * failure never leaves an event without its pickup points.
+ * Replaces the rows of a child table for one event.
+ * New rows are inserted first and old rows removed after, so a failure
+ * never leaves an event without its dates or pickup points.
  */
+async function replaceChildRows(
+  table: 'event_dates' | 'event_routes',
+  eventId: string,
+  rows: Record<string, unknown>[],
+  label: string
+) {
+  const old = check(await supabase.from(table).select('id').eq('event_id', eventId), label) as { id: string }[]
+  if (rows.length) check(await supabase.from(table).insert(rows), label)
+  if (old.length)
+    check(
+      await supabase
+        .from(table)
+        .delete()
+        .in(
+          'id',
+          old.map((r) => r.id)
+        ),
+      label
+    )
+}
+
+/** Saves an event with its dates and pickup points. */
 export async function saveEvent(input: EventInput): Promise<void> {
   const details = await hasDetailsFields()
-  const now = new Date().toISOString()
   const row: Record<string, unknown> = {
     id: input.id,
     title: input.title.trim(),
@@ -104,137 +142,123 @@ export async function saveEvent(input: EventInput): Promise<void> {
     poster_url: input.poster_url,
     thumbnail_url: input.thumbnail_url,
     google_form_url: input.google_form_url?.trim() || null,
-    updated_at: now,
+    updated_at: now(),
   }
   if (details) {
     Object.assign(row, {
       artist_name: input.artist_name.trim(),
       registration_deadline: input.registration_deadline || null,
       is_full: input.is_full,
-      includes: input.includes.map((s) => s.trim()).filter(Boolean),
+      includes: input.includes.map((item) => item.trim()).filter(Boolean),
       notes: input.notes,
     })
   }
 
-  if (input.isNew) {
-    check(await supabase.from('events').insert({ ...row, created_at: now }), 'Gagal membuat event')
-  } else {
-    check(await supabase.from('events').update(row).eq('id', input.id), 'Gagal menyimpan event')
-  }
+  if (input.isNew) check(await supabase.from('events').insert({ ...row, created_at: now() }), msg.createEvent)
+  else check(await supabase.from('events').update(row).eq('id', input.id), msg.saveEvent)
 
-  // Dates: insert new set, then remove the previous rows.
-  const oldDates = check(
-    await supabase.from('event_dates').select('id').eq('event_id', input.id),
-    'Gagal membaca tanggal lama'
-  ) as { id: string }[]
   const dates = [...new Set(input.dates.filter(Boolean))].sort()
-  if (dates.length) {
-    check(
-      await supabase.from('event_dates').insert(dates.map((d) => ({ event_id: input.id, event_date: d }))),
-      'Gagal menyimpan tanggal'
-    )
-  }
-  if (oldDates.length) {
-    check(
-      await supabase.from('event_dates').delete().in('id', oldDates.map((d) => d.id)),
-      'Gagal menghapus tanggal lama'
-    )
-  }
+  await replaceChildRows(
+    'event_dates',
+    input.id,
+    dates.map((date) => ({ event_id: input.id, event_date: date })),
+    msg.saveDates
+  )
 
-  // Routes: same approach.
-  const oldRoutes = check(
-    await supabase.from('event_routes').select('id').eq('event_id', input.id),
-    'Gagal membaca rute lama'
-  ) as { id: string }[]
   const routes = input.routes
-    .filter((r) => r.city.trim())
-    .map((r, i) => {
-      const base: Record<string, unknown> = {
-        event_id: input.id,
-        city: r.city.trim(),
-        meeting_point: r.meeting_point.trim(),
-        price: r.price || 0,
-        price_max: r.price_max,
-      }
-      if (details) Object.assign(base, { departure_time: r.departure_time.trim(), is_full: r.is_full, sort_order: i })
-      return base
-    })
-  if (routes.length) {
-    check(await supabase.from('event_routes').insert(routes), 'Gagal menyimpan rute')
-  }
-  if (oldRoutes.length) {
-    check(
-      await supabase.from('event_routes').delete().in('id', oldRoutes.map((r) => r.id)),
-      'Gagal menghapus rute lama'
-    )
-  }
+    .filter((route) => route.city.trim())
+    .map((route, index) => ({
+      event_id: input.id,
+      city: route.city.trim(),
+      meeting_point: route.meeting_point.trim(),
+      price: route.price || 0,
+      price_max: route.price_max,
+      ...(details && { departure_time: route.departure_time.trim(), is_full: route.is_full, sort_order: index }),
+    }))
+  await replaceChildRows('event_routes', input.id, routes, msg.saveRoutes)
 }
 
-export async function addDocumentation(eventId: string, urls: { url: string; caption: string }[], startOrder: number) {
-  if (!urls.length) return
-  check(
-    await supabase.from('event_documentation').insert(
-      urls.map((u, i) => ({ event_id: eventId, image_url: u.url, caption: u.caption, display_order: startOrder + i }))
-    ),
-    'Gagal menyimpan foto dokumentasi'
-  )
+export async function setEventStatus(eventId: string, status: EventStatus) {
+  check(await supabase.from('events').update({ status, updated_at: now() }).eq('id', eventId), msg.changeStatus)
+}
+
+export async function deleteEvent(eventId: string) {
+  check(await supabase.from('events').delete().eq('id', eventId), msg.deleteEvent)
+  await removeEventFolder(eventId)
+}
+
+// ─── Documentation photos ───────────────────────────────────────────────────
+
+export async function addDocumentation(eventId: string, imageUrls: string[], startOrder: number) {
+  if (!imageUrls.length) return
+  const rows = imageUrls.map((url, index) => ({
+    event_id: eventId,
+    image_url: url,
+    caption: null,
+    display_order: startOrder + index,
+  }))
+  check(await supabase.from('event_documentation').insert(rows), msg.saveDocs)
 }
 
 export async function removeDocumentation(docs: { id: string; image_url: string }[]) {
   if (!docs.length) return
   check(
-    await supabase.from('event_documentation').delete().in('id', docs.map((d) => d.id)),
-    'Gagal menghapus foto dokumentasi'
+    await supabase
+      .from('event_documentation')
+      .delete()
+      .in(
+        'id',
+        docs.map((d) => d.id)
+      ),
+    msg.deleteDocs
   )
   await removeImageFiles(docs.map((d) => d.image_url))
 }
 
-const PUBLIC_MARK = '/storage/v1/object/public/events/'
+// ─── Storage files ──────────────────────────────────────────────────────────
 
-/** Storage paths for an image URL, including its -w480/-w800 versions. */
+const PUBLIC_PATH_MARK = '/storage/v1/object/public/'
+const IMAGE_FOLDERS = ['poster', 'thumbnail', 'banner', 'documentation']
+const LARGEST = IMAGE_WIDTHS[IMAGE_WIDTHS.length - 1]
+
+/** Storage paths behind an image URL, including its smaller versions. */
 function storagePaths(url: string): string[] {
-  const i = url.indexOf(PUBLIC_MARK)
-  const path = i >= 0 ? decodeURIComponent(url.slice(i + PUBLIC_MARK.length)) : url.startsWith('http') ? '' : url
-  if (!path) return []
-  const m = path.match(/-w1200\.(webp|jpg)$/)
-  if (!m) return [path]
-  const base = path.slice(0, -m[0].length)
-  return [480, 800, 1200].map((w) => `${base}-w${w}.${m[1]}`)
+  const mark = url.indexOf(PUBLIC_PATH_MARK)
+  let path = url
+  if (mark >= 0) path = decodeURIComponent(url.slice(mark + PUBLIC_PATH_MARK.length)).replace(/^[^/]+\//, '')
+  else if (url.startsWith('http')) return []
+  const variant = path.match(new RegExp(`-w${LARGEST}\\.(webp|jpg)$`))
+  if (!variant) return [path]
+  const base = path.slice(0, -variant[0].length)
+  return IMAGE_WIDTHS.map((width) => `${base}-w${width}.${variant[1]}`)
 }
 
 /** Best-effort removal of stored image files (a leftover file is harmless). */
 export async function removeImageFiles(urls: (string | null | undefined)[]) {
-  const paths = urls.filter(Boolean).flatMap((u) => storagePaths(u!))
-  if (paths.length) await supabase.storage.from('events').remove(paths)
+  const paths = urls.filter((u): u is string => Boolean(u)).flatMap(storagePaths)
+  if (paths.length) await storage().remove(paths)
 }
 
-/** Removes every stored file under the event's folder. */
+/** Removes every stored file in the event's folders. */
 async function removeEventFolder(eventId: string) {
-  for (const folder of ['poster', 'thumbnail', 'banner', 'documentation']) {
-    const { data } = await supabase.storage.from('events').list(`${eventId}/${folder}`, { limit: 1000 })
-    const paths = (data ?? []).map((f) => `${eventId}/${folder}/${f.name}`)
-    if (paths.length) await supabase.storage.from('events').remove(paths)
+  for (const folder of IMAGE_FOLDERS) {
+    const { data } = await storage().list(`${eventId}/${folder}`, { limit: 1000 })
+    const paths = (data ?? []).map((file) => `${eventId}/${folder}/${file.name}`)
+    if (paths.length) await storage().remove(paths)
   }
 }
 
-export async function deleteEvent(eventId: string) {
-  check(await supabase.from('events').delete().eq('id', eventId), 'Gagal menghapus event')
-  await removeEventFolder(eventId)
+// ─── Site settings ──────────────────────────────────────────────────────────
+
+export async function fetchSettings(): Promise<Record<string, string>> {
+  const rows = check(await supabase.from('site_settings').select('key, value'), msg.loadSettings) as {
+    key: string
+    value: string | null
+  }[]
+  return Object.fromEntries(rows.map((row) => [row.key, String(row.value ?? '')]))
 }
 
-export async function setEventStatus(eventId: string, status: EventStatus) {
-  check(
-    await supabase.from('events').update({ status, updated_at: new Date().toISOString() }).eq('id', eventId),
-    'Gagal mengubah status'
-  )
-}
-
-export async function saveSettings(rows: Record<string, string>) {
-  const now = new Date().toISOString()
-  check(
-    await supabase
-      .from('site_settings')
-      .upsert(Object.entries(rows).map(([key, value]) => ({ key, value: value.trim(), updated_at: now }))),
-    'Gagal menyimpan pengaturan'
-  )
+export async function saveSettings(values: Record<string, string>) {
+  const rows = Object.entries(values).map(([key, value]) => ({ key, value: value.trim(), updated_at: now() }))
+  check(await supabase.from('site_settings').upsert(rows), msg.saveSettings)
 }

@@ -4,7 +4,7 @@
  * Admin pages read all events through lib/adminData.ts.
  */
 import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, EVENT_WITH_DETAILS, PUBLIC_STATUSES } from '../lib/supabase'
 import { splitEvents } from '../lib/events'
 import type { EventWithDetails } from '../types'
 
@@ -12,18 +12,15 @@ let cache: Promise<EventWithDetails[]> | null = null
 
 function loadPublished(): Promise<EventWithDetails[]> {
   if (!cache) {
-    cache = Promise.resolve(
-      supabase
-        .from('events')
-        .select('*, event_dates(*), event_routes(*), event_documentation(*)')
-        .in('status', ['open', 'past'])
-    ).then(({ data, error }) => {
-      if (error) {
-        cache = null
-        throw error
+    cache = Promise.resolve(supabase.from('events').select(EVENT_WITH_DETAILS).in('status', PUBLIC_STATUSES)).then(
+      ({ data, error }) => {
+        if (error) {
+          cache = null
+          throw error
+        }
+        return (data ?? []) as EventWithDetails[]
       }
-      return (data ?? []) as EventWithDetails[]
-    })
+    )
   }
   return cache
 }

@@ -1,3 +1,6 @@
+/**
+ * types — the shape of rows in the Supabase tables (column names as in the database).
+ */
 export type EventStatus = 'draft' | 'open' | 'past'
 
 /**

@@ -16,6 +16,8 @@ export const admin = {
   logout: 'Keluar',
   menuOpen: 'Buka menu admin',
   menuClose: 'Tutup menu admin',
+  menuLabel: 'Menu admin',
+  homeLabel: 'Admin Citravel — ringkasan',
   newEvent: 'Event baru',
 
   status: {
@@ -24,6 +26,22 @@ export const admin = {
     past: { label: 'Selesai', hint: 'Tampil di Trip sebelumnya' },
   } satisfies Record<EventStatus, { label: string; hint: string }>,
   datePassed: 'Tanggal sudah lewat',
+  datePassedNotice:
+    'Tanggal sudah lewat. Situs sudah menampilkannya di Trip sebelumnya; ubah status ke "Selesai" agar admin juga rapi.',
+
+  problems: {
+    noForm: 'Belum ada link Google Form',
+    noPoster: 'Belum ada poster',
+    noDates: 'Belum ada tanggal',
+    noRoutes: 'Belum ada titik jemput',
+  },
+
+  row: {
+    noDate: 'Tanpa tanggal',
+    pickups: (n: number) => `${n} titik jemput`,
+    from: (price: string) => ` · mulai ${price}`,
+    viewOnSite: (title: string) => `Lihat ${title} di situs`,
+  },
 
   dashboard: {
     title: 'Ringkasan',
@@ -42,6 +60,8 @@ export const admin = {
       past: 'Sudah selesai, tampil di Trip sebelumnya.',
     } satisfies Record<EventStatus, string>,
     empty: 'Belum ada event di sini.',
+    search: 'Cari event',
+    searchPlaceholder: 'Cari judul event…',
     edit: 'Ubah',
     duplicate: 'Duplikat',
     view: 'Lihat',
@@ -116,6 +136,7 @@ export const admin = {
     copyRoutes: 'Salin dari event lain',
     copyRoutesPick: 'Pilih event sumber',
     copyRoutesApply: 'Salin rute',
+    datesLabel: (n: number) => `Tanggal konser ${n}`,
     copyRoutesConfirm: (n: number, t: string) => `Ganti rute sekarang dengan ${n} rute dari "${t}"?`,
     city: 'Kota',
     cityPh: 'mis. Jakarta',
@@ -153,6 +174,10 @@ export const admin = {
     subtitle: 'Logo, kontak dan media sosial yang tampil di situs.',
     logo: 'Logo',
     logoHint: 'PNG dengan latar transparan paling bagus.',
+    logoCurrent: 'Logo sekarang',
+    logoNone: 'Belum ada',
+    logoSaved: 'Logo tersimpan.',
+    logoFailed: (reason: string) => `Gagal upload logo: ${reason}`,
     contact: 'Kontak',
     email: 'Email (opsional)',
     phone: 'Nomor telepon',
@@ -177,5 +202,24 @@ export const admin = {
     wrong: 'Email atau password salah.',
     failed: 'Gagal masuk. Cek koneksi lalu coba lagi.',
     back: 'Kembali ke situs',
+    tagline: 'Kelola jadwal, titik jemput dan foto trip dari satu tempat.',
+  },
+
+  errors: {
+    slugInUse: 'alamat link sudah dipakai event lain.',
+    loadEvents: 'Gagal memuat event',
+    checkSlug: 'Gagal mengecek alamat link',
+    createEvent: 'Gagal membuat event',
+    saveEvent: 'Gagal menyimpan event',
+    saveDates: 'Gagal menyimpan tanggal',
+    saveRoutes: 'Gagal menyimpan titik jemput',
+    changeStatus: 'Gagal mengubah status',
+    deleteEvent: 'Gagal menghapus event',
+    saveDocs: 'Gagal menyimpan foto dokumentasi',
+    deleteDocs: 'Gagal menghapus foto dokumentasi',
+    loadSettings: 'Gagal memuat pengaturan',
+    saveSettings: 'Gagal menyimpan pengaturan',
+    upload: (reason: string) => `Gagal upload: ${reason}`,
+    readFiles: (names: string) => `Gagal membaca: ${names}`,
   },
 } as const

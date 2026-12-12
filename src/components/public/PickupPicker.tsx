@@ -18,7 +18,7 @@ export default function PickupPicker({ groups, city, onCity, showPrices }: Picku
   const routes = groups.find(([c]) => c === city)?.[1] ?? []
   return (
     <div className="flex flex-col gap-3">
-      <div role="group" aria-label="Kota" className="flex flex-wrap gap-2">
+      <div role="group" aria-label={site.detail.cityPickerLabel} className="flex flex-wrap gap-2">
         {groups.map(([c]) => {
           const active = c === city
           return (

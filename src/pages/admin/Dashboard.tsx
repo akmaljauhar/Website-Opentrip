@@ -3,49 +3,31 @@
  * events that need attention (date passed but still open, missing form
  * or poster), and the most recently edited events.
  */
-import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { admin } from '../../content/admin'
-import EventRow, { eventProblems } from '../../components/admin/EventRow'
-import { Card, Notice, PageTitle, btn } from '../../components/admin/ui'
-import { fetchAllEvents, setEventStatus } from '../../lib/adminData'
-import type { EventStatus, EventWithDetails } from '../../types'
+import EventRow from '../../components/admin/EventRow'
+import { eventProblems } from '../../lib/eventProblems'
+import { Card, Notice, PageTitle } from '../../components/admin/ui'
+import { btn } from '../../components/admin/styles'
+import { useAdminEvents } from '../../hooks/useAdminEvents'
+import type { EventStatus } from '../../types'
+
+const RECENT_COUNT = 5
+const LIST_PATHS: [EventStatus, string][] = [
+  ['open', '/admin/events'],
+  ['draft', '/admin/events/draft'],
+  ['past', '/admin/events/past'],
+]
 
 export default function Dashboard() {
-  const [events, setEvents] = useState<EventWithDetails[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  const load = useCallback(async () => {
-    try {
-      setEvents(await fetchAllEvents())
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    }
-    setLoading(false)
-  }, [])
-  useEffect(() => {
-    load()
-  }, [load])
+  const { events, loading, error, markPast } = useAdminEvents()
 
   const count = (s: EventStatus) => events.filter((e) => e.status === s).length
   const attention = events.filter((e) => eventProblems(e).length > 0)
-  const recent = [...events].sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? '')).slice(0, 5)
-  const links: [EventStatus, string][] = [
-    ['open', '/admin/events'],
-    ['draft', '/admin/events/draft'],
-    ['past', '/admin/events/past'],
-  ]
-
-  const markPast = async (id: string) => {
-    try {
-      await setEventStatus(id, 'past')
-      await load()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    }
-  }
+  const recent = [...events]
+    .sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))
+    .slice(0, RECENT_COUNT)
 
   return (
     <div>
@@ -65,7 +47,7 @@ export default function Dashboard() {
       )}
 
       <ul className="mb-6 grid grid-cols-3 gap-3">
-        {links.map(([s, to]) => (
+        {LIST_PATHS.map(([s, to]) => (
           <li key={s}>
             <Link to={to} className="block rounded-2xl border border-line bg-white p-4 hover:border-primary">
               <span className="block text-3xl font-extrabold text-ink">{loading ? '–' : count(s)}</span>

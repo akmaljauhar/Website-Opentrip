@@ -3,7 +3,7 @@
  * with a text wordmark while it loads or if it is missing.
  */
 import { useState } from 'react'
-import { getSupabaseImageUrl } from '../../lib/supabase'
+import { publicImageUrl } from '../../lib/supabase'
 import { useSiteSettings } from '../../hooks/useSiteSettings'
 
 interface LogoProps {
@@ -18,7 +18,7 @@ export default function Logo({ className = '', white = false }: LogoProps) {
   if (logo_url && !failed) {
     return (
       <img
-        src={getSupabaseImageUrl(logo_url)}
+        src={publicImageUrl(logo_url)}
         alt="Citravel"
         width={120}
         height={40}
@@ -29,8 +29,6 @@ export default function Logo({ className = '', white = false }: LogoProps) {
   }
 
   return (
-    <span className={`text-2xl font-extrabold tracking-tight ${white ? 'text-white' : 'text-primary'}`}>
-      Citravel
-    </span>
+    <span className={`text-2xl font-extrabold tracking-tight ${white ? 'text-white' : 'text-primary'}`}>Citravel</span>
   )
 }

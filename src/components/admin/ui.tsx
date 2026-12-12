@@ -3,10 +3,14 @@
  * the admin pages. Every input is tied to its label (useId), text is at
  * least 13 px, and colours pass WCAG AA on white.
  */
-import { useId, type ReactNode, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
-
-export const inputClass =
-  'w-full rounded-lg border border-line bg-white px-3 py-2.5 text-[15px] text-ink placeholder:text-muted/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-tint'
+import { inputClass } from './styles'
+import {
+  useId,
+  type ReactNode,
+  type InputHTMLAttributes,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react'
 
 interface FieldProps {
   label: string
@@ -42,16 +46,28 @@ export function Field({ label, hint, error, className = '', children }: FieldPro
   )
 }
 
-type InputProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode; error?: string; wrapClass?: string }
+type InputProps = InputHTMLAttributes<HTMLInputElement> & {
+  label: string
+  hint?: ReactNode
+  error?: string
+  wrapClass?: string
+}
 export function TextField({ label, hint, error, wrapClass, ...rest }: InputProps) {
   return (
     <Field label={label} hint={hint} error={error} className={wrapClass}>
-      {(id, d) => <input id={id} aria-describedby={d} aria-invalid={!!error || undefined} className={inputClass} {...rest} />}
+      {(id, d) => (
+        <input id={id} aria-describedby={d} aria-invalid={!!error || undefined} className={inputClass} {...rest} />
+      )}
     </Field>
   )
 }
 
-type AreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; hint?: ReactNode; error?: string; wrapClass?: string }
+type AreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  label: string
+  hint?: ReactNode
+  error?: string
+  wrapClass?: string
+}
 export function TextArea({ label, hint, error, wrapClass, ...rest }: AreaProps) {
   return (
     <Field label={label} hint={hint} error={error} className={wrapClass}>
@@ -73,7 +89,17 @@ export function SelectField({ label, hint, wrapClass, children, ...rest }: Selec
   )
 }
 
-export function Card({ title, actions, children, className = '' }: { title?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
+export function Card({
+  title,
+  actions,
+  children,
+  className = '',
+}: {
+  title?: string
+  actions?: ReactNode
+  children: ReactNode
+  className?: string
+}) {
   return (
     <section className={`rounded-2xl border border-line bg-white p-4 sm:p-5 ${className}`}>
       {(title || actions) && (
@@ -85,15 +111,6 @@ export function Card({ title, actions, children, className = '' }: { title?: str
       {children}
     </section>
   )
-}
-
-const btnBase = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-colors disabled:opacity-50'
-export const btn = {
-  primary: `${btnBase} bg-primary text-white hover:bg-primary-light`,
-  danger: `${btnBase} bg-accent-dark text-white hover:bg-accent-deep`,
-  secondary: `${btnBase} border border-line bg-white text-ink hover:border-primary hover:text-primary`,
-  ghost: `${btnBase} text-primary hover:bg-tint`,
-  dangerGhost: `${btnBase} text-accent-deep hover:bg-alert-bg`,
 }
 
 export function PageTitle({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
@@ -108,7 +125,13 @@ export function PageTitle({ title, subtitle, actions }: { title: string; subtitl
   )
 }
 
-export function Notice({ tone = 'info', children }: { tone?: 'info' | 'error' | 'success' | 'warn'; children: ReactNode }) {
+export function Notice({
+  tone = 'info',
+  children,
+}: {
+  tone?: 'info' | 'error' | 'success' | 'warn'
+  children: ReactNode
+}) {
   const tones = {
     info: 'border-line bg-tint text-ink',
     error: 'border-accent-dark/30 bg-alert-bg text-accent-deep',

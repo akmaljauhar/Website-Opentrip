@@ -1,8 +1,9 @@
 /**
- * Navbar — public site header: logo, page links and a WhatsApp button
- * on desktop; a menu button that opens the same links on phones.
+ * Navbar — public site header: a floating glass bar with logo, page links
+ * and a WhatsApp button on desktop; a menu button that opens the same links
+ * in a glass panel on phones.
  */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
 import Logo from './Logo'
@@ -10,25 +11,25 @@ import { site } from '../../content/site'
 import { useSiteSettings, whatsappUrl } from '../../hooks/useSiteSettings'
 
 export default function Navbar() {
-  const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
+  // The menu belongs to the page it was opened on, so it closes after navigating.
+  const [openOn, setOpenOn] = useState<string | null>(null)
+  const open = openOn === pathname
   const wa = whatsappUrl(useSiteSettings().social_whatsapp)
 
-  useEffect(() => setOpen(false), [pathname])
-
   const linkClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-lg px-3 py-2 text-[15px] font-semibold transition-colors ${
-      isActive ? 'text-primary bg-tint' : 'text-ink hover:text-primary hover:bg-tint'
+    `rounded-full px-4 py-2 text-[15px] font-semibold transition-colors ${
+      isActive ? 'bg-white text-primary shadow-sm' : 'text-ink hover:bg-white/70 hover:text-primary'
     }`
 
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-white">
-      <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between px-5 md:px-8">
+    <header className="sticky top-0 z-50 px-3 pt-3 md:px-5">
+      <div className="glass mx-auto flex h-16 max-w-6xl items-center justify-between rounded-full pl-5 pr-2 md:pl-6">
         <Link to="/" aria-label={site.homeLinkLabel} className="flex items-center">
-          <Logo className="h-10 w-auto" />
+          <Logo className="h-9 w-auto" />
         </Link>
 
-        <nav aria-label="Utama" className="hidden items-center gap-2 md:flex">
+        <nav aria-label={site.navLabel} className="hidden items-center gap-1 md:flex">
           {site.nav.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.to === '/'} className={linkClass}>
               {item.label}
@@ -39,7 +40,7 @@ export default function Navbar() {
               href={wa}
               target="_blank"
               rel="noopener noreferrer"
-              className="ml-3 rounded-xl bg-primary px-5 py-3 text-[15px] font-semibold text-white hover:bg-primary-light"
+              className="ml-2 rounded-full bg-primary px-5 py-3 text-[15px] font-semibold text-white hover:bg-primary-light"
             >
               {site.navContactLabel}
             </a>
@@ -48,25 +49,29 @@ export default function Navbar() {
 
         <button
           type="button"
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => setOpenOn(open ? null : pathname)}
           aria-expanded={open}
           aria-controls="mobile-menu"
           aria-label={open ? site.menuCloseLabel : site.menuOpenLabel}
-          className="flex h-11 w-11 items-center justify-center rounded-xl border border-line text-primary md:hidden"
+          className="flex h-12 w-12 items-center justify-center rounded-full bg-white/80 text-primary md:hidden"
         >
           {open ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
         </button>
       </div>
 
       {open && (
-        <nav id="mobile-menu" aria-label="Utama" className="border-t border-line bg-white px-5 pb-5 pt-2 md:hidden">
+        <nav
+          id="mobile-menu"
+          aria-label={site.navLabel}
+          className="glass mx-auto mt-2 max-w-6xl rounded-3xl p-3 md:hidden"
+        >
           {site.nav.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.to === '/'}
               className={({ isActive }) =>
-                `block rounded-xl px-4 py-3.5 text-base font-semibold ${isActive ? 'bg-tint text-primary' : 'text-ink'}`
+                `block rounded-2xl px-4 py-3.5 text-base font-semibold ${isActive ? 'bg-white text-primary shadow-sm' : 'text-ink'}`
               }
             >
               {item.label}
@@ -77,7 +82,7 @@ export default function Navbar() {
               href={wa}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-3 flex h-12 items-center justify-center rounded-xl bg-primary font-semibold text-white"
+              className="mt-2 flex h-12 items-center justify-center rounded-full bg-primary font-semibold text-white"
             >
               {site.navContactLabel}
             </a>
