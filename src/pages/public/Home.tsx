@@ -74,7 +74,7 @@ export default function Home() {
             {upcoming.length > 1 + NEXT_COUNT && (
               <Link
                 to="/events"
-                className="flex h-12 items-center justify-center self-center rounded-2xl border-[1.5px] border-primary px-8 font-bold text-primary hover:bg-tint"
+                className="mt-2 flex h-12 items-center justify-center self-center rounded-2xl border-[1.5px] border-primary px-8 font-bold text-primary hover:bg-tint md:mt-3"
               >
                 {site.home.allUpcoming}
               </Link>

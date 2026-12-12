@@ -14,7 +14,7 @@ export default function FeaturedEvent({ event }: { event: EventWithDetails }) {
   const dates = sortedDates(event)
   const price = minPrice(event.event_routes)
   const cities = cityCount(event)
-  const extra = dates.length > 1 ? `+${dates.length - 1} hari` : undefined
+  const extra = dates.length > 1 ? site.home.extraDays(dates.length - 1) : undefined
 
   return (
     <Link

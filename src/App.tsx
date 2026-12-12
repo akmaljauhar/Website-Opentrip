@@ -1,9 +1,11 @@
 /**
  * App — routes. Public pages share the Navbar/Footer frame; admin pages
  * have their own layout. The favicon follows the logo set in admin.
+ * Public pages are redrawn in the visitor's language when it changes.
  */
 import { useEffect } from 'react'
 import { Routes, Route } from 'react-router-dom'
+import { useLanguage } from './content/site'
 import { publicImageUrl } from './lib/supabase'
 import { useSiteSettings } from './hooks/useSiteSettings'
 import Navbar from './components/layout/Navbar'
@@ -22,6 +24,37 @@ import EventForm from './pages/admin/EventForm'
 import EventList from './pages/admin/EventList'
 import Settings from './pages/admin/Settings'
 
+/** Navbar, page and footer, redrawn whenever the visitor switches language. */
+function PublicFrame() {
+  const language = useLanguage()
+  useEffect(() => {
+    document.documentElement.lang = language
+  }, [language])
+  return (
+    <div key={language} className="flex flex-1 flex-col">
+      <Navbar />
+      <main id="main" className="flex-1">
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/events" element={<Events />} />
+          <Route path="/events/:slug" element={<EventDetail />} />
+          <Route path="/past-events" element={<PastEvents />} />
+          <Route path="/past-events/:slug" element={<EventDetail />} />
+        </Routes>
+      </main>
+      <Footer />
+    </div>
+  )
+}
+
+/** Admin is always in Indonesian. */
+function AdminLanguage() {
+  useEffect(() => {
+    document.documentElement.lang = 'id'
+  }, [])
+  return null
+}
+
 export default function App() {
   const { logo_url } = useSiteSettings()
   useEffect(() => {
@@ -37,28 +70,27 @@ export default function App() {
       <ScrollToTop />
       <Routes>
         {/* Public routes */}
+        <Route path="*" element={<PublicFrame />} />
+
+        {/* Admin routes */}
         <Route
-          path="*"
+          path="/admin/login"
           element={
             <>
-              <Navbar />
-              <main id="main" className="flex-1">
-                <Routes>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/events" element={<Events />} />
-                  <Route path="/events/:slug" element={<EventDetail />} />
-                  <Route path="/past-events" element={<PastEvents />} />
-                  <Route path="/past-events/:slug" element={<EventDetail />} />
-                </Routes>
-              </main>
-              <Footer />
+              <AdminLanguage />
+              <Login />
             </>
           }
         />
-
-        {/* Admin routes */}
-        <Route path="/admin/login" element={<Login />} />
-        <Route path="/admin" element={<AdminLayout />}>
+        <Route
+          path="/admin"
+          element={
+            <>
+              <AdminLanguage />
+              <AdminLayout />
+            </>
+          }
+        >
           <Route index element={<Dashboard />} />
           <Route path="events" element={<EventList status="open" />} />
           <Route path="events/draft" element={<EventList status="draft" />} />

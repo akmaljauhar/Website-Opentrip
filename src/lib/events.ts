@@ -120,7 +120,7 @@ export function routesByCity(routes: EventRoute[] | undefined): [string, EventRo
   const map = new Map<string, EventRoute[]>()
   const ordered = [...(routes ?? [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
   for (const r of ordered) {
-    const city = r.city || 'Lainnya'
+    const city = r.city || site.otherCity
     if (!map.has(city)) map.set(city, [])
     map.get(city)!.push(r)
   }
