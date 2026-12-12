@@ -1,77 +1,94 @@
+/**
+ * Navbar — public site header: a floating glass bar with logo, page links
+ * and a WhatsApp button on desktop; a menu button that opens the same links
+ * in a glass panel on phones.
+ */
 import { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { Menu, X, ChevronRight } from 'lucide-react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Menu, X } from 'lucide-react'
 import Logo from './Logo'
+import { site } from '../../content/site'
+import { useSiteSettings, whatsappUrl } from '../../hooks/useSiteSettings'
 
 export default function Navbar() {
-  const [mobileOpen, setMobileOpen] = useState(false)
-  const location = useLocation()
-  const isAdmin = location.pathname.startsWith('/admin')
+  const { pathname } = useLocation()
+  // The menu belongs to the page it was opened on, so it closes after navigating.
+  const [openOn, setOpenOn] = useState<string | null>(null)
+  const open = openOn === pathname
+  const wa = whatsappUrl(useSiteSettings().social_whatsapp)
 
-  if (isAdmin) return null
+  const linkClass = ({ isActive }: { isActive: boolean }) =>
+    `rounded-full px-4 py-2 text-[15px] font-semibold transition-colors ${
+      isActive ? 'bg-white text-primary shadow-sm' : 'text-ink hover:bg-white/70 hover:text-primary'
+    }`
 
   return (
-    <nav className="bg-card sticky top-0 z-50 border-b border-gray-200 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between h-16 items-center">
-          <div className="flex items-center">
-            <Link to="/" className="flex items-center">
-              <Logo className="h-9 w-auto" />
-            </Link>
-          </div>
+    <header className="sticky top-0 z-50 px-3 pt-3 md:px-5">
+      <div className="glass mx-auto flex h-16 max-w-6xl items-center justify-between rounded-full pl-5 pr-2 md:pl-6">
+        <Link to="/" aria-label={site.homeLinkLabel} className="flex items-center">
+          <Logo className="h-9 w-auto" />
+        </Link>
 
-          <div className="hidden md:flex items-center gap-1">
-            {[
-              { to: '/', label: 'Home' },
-              { to: '/events', label: 'Events' },
-              { to: '/past-events', label: 'Past Events' },
-            ].map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={`px-4 py-2 rounded-full text-sm font-semibold transition-all duration-200 ${
-                  location.pathname === item.to
-                    ? 'bg-primary text-white'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </div>
-
-          <div className="md:hidden flex items-center">
-            <button
-              onClick={() => setMobileOpen(!mobileOpen)}
-              className="text-gray-700 p-2"
+        <nav aria-label={site.navLabel} className="hidden items-center gap-1 md:flex">
+          {site.nav.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.to === '/'} className={linkClass}>
+              {item.label}
+            </NavLink>
+          ))}
+          {wa && (
+            <a
+              href={wa}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-2 rounded-full bg-primary px-5 py-3 text-[15px] font-semibold text-white hover:bg-primary-light"
             >
-              {mobileOpen ? <X size={22} /> : <Menu size={22} />}
-            </button>
-          </div>
-        </div>
+              {site.navContactLabel}
+            </a>
+          )}
+        </nav>
+
+        <button
+          type="button"
+          onClick={() => setOpenOn(open ? null : pathname)}
+          aria-expanded={open}
+          aria-controls="mobile-menu"
+          aria-label={open ? site.menuCloseLabel : site.menuOpenLabel}
+          className="flex h-12 w-12 items-center justify-center rounded-full bg-white/80 text-primary md:hidden"
+        >
+          {open ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+        </button>
       </div>
 
-      {mobileOpen && (
-        <div className="md:hidden border-t border-gray-200 bg-card">
-          <div className="px-4 py-4 space-y-1">
-            {[
-              { to: '/', label: 'Home' },
-              { to: '/events', label: 'Events' },
-              { to: '/past-events', label: 'Past Events' },
-            ].map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className="flex items-center justify-between py-3 px-4 text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-colors"
-                onClick={() => setMobileOpen(false)}
-              >
-                <span className="font-semibold">{item.label}</span>
-                <ChevronRight size={16} className="text-gray-400" />
-              </Link>
-            ))}
-          </div>
-        </div>
+      {open && (
+        <nav
+          id="mobile-menu"
+          aria-label={site.navLabel}
+          className="glass mx-auto mt-2 max-w-6xl rounded-3xl p-3 md:hidden"
+        >
+          {site.nav.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/'}
+              className={({ isActive }) =>
+                `block rounded-2xl px-4 py-3.5 text-base font-semibold ${isActive ? 'bg-white text-primary shadow-sm' : 'text-ink'}`
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
+          {wa && (
+            <a
+              href={wa}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 flex h-12 items-center justify-center rounded-full bg-primary font-semibold text-white"
+            >
+              {site.navContactLabel}
+            </a>
+          )}
+        </nav>
       )}
-    </nav>
+    </header>
   )
 }

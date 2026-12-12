@@ -1,111 +1,107 @@
+/**
+ * EventList (/admin/events, /draft, /past) — events of one status,
+ * with search, nearest date first (latest first for finished ones),
+ * and delete that reports failures.
+ */
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useEvents } from '../../hooks/useEvents'
-import { DeleteDialog } from '../../components/admin/EventFormParts'
-import { useState } from 'react'
-import { supabase } from '../../lib/supabase'
-import { Plus, Calendar, MapPin } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
+import { admin } from '../../content/admin'
+import DeleteDialog from '../../components/admin/DeleteDialog'
+import EventRow from '../../components/admin/EventRow'
+import { Notice, PageTitle } from '../../components/admin/ui'
+import { btn, inputClass } from '../../components/admin/styles'
+import { useAdminEvents } from '../../hooks/useAdminEvents'
+import { firstDate } from '../../lib/events'
+import type { EventStatus, EventWithDetails } from '../../types'
 
-interface Props {
-  status?: 'open' | 'past' | 'draft'
-}
+const NO_DATE = '9999'
 
-export default function EventList({ status }: Props) {
-  const { events, loading, refetch } = useEvents(status)
-  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null)
+export default function EventList({ status }: { status: EventStatus }) {
+  const { events, loading, error, markPast, remove } = useAdminEvents()
+  const [query, setQuery] = useState('')
+  const [target, setTarget] = useState<EventWithDetails | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
-  const handleDelete = async () => {
-    if (!deleteTarget) return
-    await supabase.from('events').delete().eq('id', deleteTarget.id)
-    setDeleteTarget(null)
-    refetch()
+  const shown = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    return events
+      .filter((e) => e.status === status && (!needle || e.title.toLowerCase().includes(needle)))
+      .sort((a, b) => {
+        const order = (firstDate(a) ?? NO_DATE).localeCompare(firstDate(b) ?? NO_DATE)
+        return status === 'past' ? -order : order
+      })
+  }, [events, status, query])
+
+  const confirmDelete = async () => {
+    if (!target) return
+    setDeleting(true)
+    await remove(target.id)
+    setTarget(null)
+    setDeleting(false)
   }
-
-  const title = status === 'past' ? 'Past Events' : status === 'draft' ? 'Draft Events' : 'Upcoming Events'
-  const description = status === 'past'
-    ? 'Events that have been completed'
-    : status === 'draft'
-    ? 'Events that are still being prepared'
-    : 'Events currently open for registration'
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-xl font-extrabold text-gray-900">{title}</h1>
-          <p className="text-gray-500 text-xs mt-0.5">{description}</p>
-        </div>
-        <Link
-          to="/admin/events/new"
-          className="bg-accent text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-accent-dark transition-all duration-200 flex items-center gap-2 shadow-sm shadow-accent/30"
-        >
-          <Plus size={18} />
-          Create Event
-        </Link>
+      <PageTitle
+        title={admin.list.titles[status]}
+        subtitle={admin.list.subtitles[status]}
+        actions={
+          <Link to="/admin/events/new" className={`${btn.primary} md:hidden`}>
+            <Plus size={18} aria-hidden="true" /> {admin.newEvent}
+          </Link>
+        }
+      />
+
+      <div className="relative mb-4">
+        <label htmlFor="event-search" className="sr-only">
+          {admin.list.search}
+        </label>
+        <Search
+          size={18}
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+          aria-hidden="true"
+        />
+        <input
+          id="event-search"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={admin.list.searchPlaceholder}
+          className={`${inputClass} pl-10`}
+        />
       </div>
 
-      {loading ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-20 bg-card rounded-2xl animate-pulse border border-gray-100" />
-          ))}
-        </div>
-      ) : events.length === 0 ? (
-        <div className="bg-card rounded-xl border border-gray-100 p-10 text-center">
-          <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mx-auto mb-3">
-            <Calendar size={22} className="text-primary" />
-          </div>
-          <p className="text-gray-500 font-medium text-sm mb-1">No events found</p>
-          <Link to="/admin/events/new" className="text-primary text-sm font-semibold hover:text-primary-light">
-            Create an event →
-          </Link>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {events.map((event) => (
-            <div
-              key={event.id}
-              className="bg-card rounded-xl border border-gray-100 p-4 flex items-center justify-between hover:shadow-md transition-shadow"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center text-primary font-bold text-sm">
-                  {event.title[0]}
-                </div>
-                <div>
-                  <p className="font-bold text-gray-900">{event.title}</p>
-                  <div className="flex items-center gap-3 text-xs text-gray-500 mt-1">
-                    <span className="flex items-center gap-1">
-                      <Calendar size={12} /> {event.event_dates?.length || 0} dates
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <MapPin size={12} /> {event.event_routes?.length || 0} routes
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <Link
-                  to={`/admin/events/edit/${event.id}`}
-                  className="text-sm text-primary font-semibold hover:text-primary-light px-4 py-2 rounded-xl hover:bg-primary/5 transition-colors"
-                >
-                  Edit
-                </Link>
-                <button
-                  onClick={() => setDeleteTarget({ id: event.id, title: event.title })}
-                  className="text-sm text-red-500 font-semibold hover:text-red-600 px-4 py-2 rounded-xl hover:bg-red-50 transition-colors"
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))}
+      {error && (
+        <div className="mb-4">
+          <Notice tone="error">{error}</Notice>
         </div>
       )}
 
+      {loading ? (
+        <div className="space-y-3" aria-busy="true">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-28 animate-pulse rounded-2xl bg-tint" />
+          ))}
+        </div>
+      ) : shown.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-line bg-white p-8 text-center text-muted">
+          {admin.list.empty}
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {shown.map((e) => (
+            <EventRow key={e.id} event={e} onDelete={() => setTarget(e)} onMarkPast={() => markPast(e.id)} />
+          ))}
+        </ul>
+      )}
+
       <DeleteDialog
-        isOpen={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={handleDelete}
-        title={deleteTarget?.title || ''}
+        isOpen={!!target}
+        title={target?.title ?? ''}
+        busy={deleting}
+        onClose={() => setTarget(null)}
+        onConfirm={confirmDelete}
       />
     </div>
   )

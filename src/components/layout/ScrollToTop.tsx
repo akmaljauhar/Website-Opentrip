@@ -1,3 +1,4 @@
+/** ScrollToTop — starts every new page at the top (the browser's own restore is off). */
 import { useLayoutEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 

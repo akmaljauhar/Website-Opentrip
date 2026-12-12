@@ -1,70 +1,47 @@
+/**
+ * EventCard — one upcoming event as a card: the 3:2 card image on top,
+ * a ticket stub below with the date block, artist, dates and starting price.
+ * Used in the Home schedule and on /events.
+ */
 import { Link } from 'react-router-dom'
-import { Calendar, MapPin, ArrowUpRight } from 'lucide-react'
-import { getSupabaseImageUrl } from '../../lib/supabase'
+import DateBlock from './DateBlock'
+import EventImage from './EventImage'
+import { firstDate, formatDateRange, formatRupiah, minPrice, displayName, registrationState, cityCount } from '../../lib/events'
+import { site } from '../../content/site'
 import type { EventWithDetails } from '../../types'
 
-interface EventCardProps {
-  event: EventWithDetails
-  showStatus?: boolean
-}
-
-export default function EventCard({ event, showStatus }: EventCardProps) {
-  const firstDate = event.event_dates?.[0]?.event_date
-
-  const statusColors: Record<string, string> = {
-    draft: 'bg-gray-100 text-gray-600',
-    open: 'bg-green-50 text-green-700 ring-1 ring-green-200',
-    past: 'bg-blue-50 text-blue-700 ring-1 ring-blue-200',
-  }
-
+export default function EventCard({ event }: { event: EventWithDetails }) {
+  const price = minPrice(event.event_routes)
+  const cities = cityCount(event)
   return (
     <Link
       to={`/events/${event.slug}`}
-      className="group block bg-card rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300 border border-gray-100 hover:border-primary/20"
+      className="group flex min-w-0 flex-col overflow-hidden rounded-[18px] border border-line bg-white transition-colors hover:border-primary"
     >
-      <div className="relative aspect-[3/2] bg-gray-100 overflow-hidden">
-        <img
-          src={getSupabaseImageUrl(event.thumbnail_url || event.poster_url || '')}
+      <div className="relative">
+        <EventImage
+          path={event.thumbnail_url || event.poster_url}
           alt={event.title}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          onError={(e) => {
-            (e.target as HTMLImageElement).src = 'https://placehold.co/600x400/15066a/ffffff?text=Citravel'
-          }}
+          ratio="3 / 2"
+          sizes="(min-width: 1152px) 360px, (min-width: 640px) 50vw, 100vw"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-        <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-1 group-hover:translate-y-0">
-          <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center shadow-lg">
-            <ArrowUpRight size={14} className="text-white" />
-          </div>
-        </div>
-        {showStatus && (
-          <div className="absolute top-2 left-2">
-            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${statusColors[event.status]}`}>
-              {event.status.charAt(0).toUpperCase() + event.status.slice(1)}
-            </span>
-          </div>
-        )}
       </div>
-      <div className="p-4">
-        {firstDate && !showStatus && (
-          <div className="flex items-center gap-1.5 text-accent text-xs font-semibold mb-1.5">
-            <Calendar size={12} />
-            {new Date(firstDate).toLocaleDateString('en-US', {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            })}
-          </div>
-        )}
-        <h3 className="text-base font-bold text-gray-900 group-hover:text-primary transition-colors line-clamp-1 mb-1">
-          {event.title}
-        </h3>
-        {event.event_location && (
-          <div className="flex items-center gap-1 text-gray-500 text-xs">
-            <MapPin size={12} />
-            {event.event_location}
-          </div>
-        )}
+      <div className="flex flex-1 border-t-2 border-dashed border-line">
+        <DateBlock date={firstDate(event)} />
+        <div className="min-w-0 flex-1 px-4 py-3">
+          <h3 className="truncate text-base font-extrabold text-ink group-hover:text-primary">{displayName(event)}</h3>
+          <p className="text-sm text-muted">{formatDateRange(event)}</p>
+          {registrationState(event) === 'full' ? (
+            <p className="text-sm font-bold text-accent-deep">{site.detail.full}</p>
+          ) : (
+            price !== undefined && (
+              <p className="text-sm font-semibold text-ink">
+                {site.home.priceFrom(formatRupiah(price))}
+                {cities > 0 && <span className="font-normal text-muted"> · {site.home.cities(cities)}</span>}
+              </p>
+            )
+          )}
+        </div>
       </div>
     </Link>
   )

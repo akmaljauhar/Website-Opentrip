@@ -1,125 +1,141 @@
-import { useState } from 'react'
-import { Outlet, Navigate, Link, useLocation } from 'react-router-dom'
+/**
+ * AdminLayout — frame for every admin page: top bar (logo, "Lihat situs",
+ * "Keluar"), one navigation list that is a sidebar on desktop and a
+ * drop-down on phones, and the page itself. Sends visitors who are not
+ * signed in to the login page.
+ */
+import { useEffect, useState } from 'react'
+import { Outlet, Navigate, NavLink, Link, useLocation } from 'react-router-dom'
+import {
+  LayoutDashboard,
+  CalendarCheck,
+  FilePen,
+  History,
+  Settings,
+  LogOut,
+  Menu,
+  X,
+  ExternalLink,
+  Plus,
+} from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
-import { LayoutDashboard, Calendar, LogOut, ChevronLeft, Settings, Menu, X } from 'lucide-react'
+import { admin } from '../../content/admin'
+import { btn } from '../admin/styles'
 import Logo from './Logo'
+
+const icons = [LayoutDashboard, CalendarCheck, FilePen, History, Settings]
 
 export default function AdminLayout() {
   const { isAdmin, loading, logout } = useAuth()
   const location = useLocation()
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  // The menu belongs to the page it was opened on, so it closes after navigating.
+  const [menuOpenOn, setMenuOpenOn] = useState<string | null>(null)
+  const menuOpen = menuOpenOn === location.pathname
+
+  useEffect(() => {
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
+    if (!meta) {
+      meta = document.createElement('meta')
+      meta.name = 'robots'
+      document.head.appendChild(meta)
+    }
+    meta.content = 'noindex'
+    document.title = 'Admin · Citravel'
+  }, [])
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-surface">
-        <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary border-t-transparent" />
+      <div className="flex min-h-screen items-center justify-center bg-surface" aria-busy="true">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
       </div>
     )
   }
+  if (!isAdmin) return <Navigate to="/admin/login" replace />
 
-  if (!isAdmin) {
-    return <Navigate to="/admin/login" replace />
-  }
-
-  const navItems = [
-    { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true },
-    { to: '/admin/events', label: 'Open Events', icon: Calendar, exact: true },
-    { to: '/admin/events/draft', label: 'Draft Events', icon: Calendar, exact: true },
-    { to: '/admin/events/past', label: 'Past Events', icon: Calendar, exact: true },
-    { to: '/admin/settings', label: 'Settings', icon: Settings },
-  ]
+  const nav = (
+    <ul className="flex flex-col gap-1">
+      {admin.nav.map((item, i) => {
+        const Icon = icons[i]
+        return (
+          <li key={item.to}>
+            <NavLink
+              to={item.to}
+              end={item.exact}
+              className={({ isActive }) =>
+                `flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-semibold transition-colors ${
+                  isActive ? 'bg-primary text-white' : 'text-ink hover:bg-tint'
+                }`
+              }
+            >
+              <Icon size={18} aria-hidden="true" />
+              {item.label}
+            </NavLink>
+          </li>
+        )
+      })}
+    </ul>
+  )
 
   return (
-    <div className="min-h-screen bg-surface">
-      <nav className="bg-card border-b border-gray-200 sticky top-0 z-50 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-14 items-center">
-            <div className="flex items-center gap-3">
-              <Link to="/" className="text-gray-400 hover:text-gray-600 p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-                <ChevronLeft size={20} />
+    <div className="min-h-screen bg-surface font-sans text-ink">
+      <header className="sticky top-0 z-50 border-b border-line bg-white">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
+          <Link to="/admin" className="flex items-center gap-2" aria-label={admin.homeLabel}>
+            <Logo className="h-8 w-auto" />
+            <span className="rounded-full bg-tint px-2.5 py-0.5 text-xs font-bold text-primary">Admin</span>
+          </Link>
+          <div className="flex items-center gap-1">
+            <div className="hidden items-center gap-1 md:flex">
+              <Link to="/" target="_blank" className={btn.ghost}>
+                {admin.viewSite} <ExternalLink size={16} aria-hidden="true" />
               </Link>
-              <div className="h-6 w-px bg-gray-200 hidden sm:block" />
-              <Logo className="h-7 w-auto" />
-              <span className="text-xs font-semibold text-primary bg-primary/5 px-2.5 py-1 rounded-full border border-primary/10 hidden sm:inline-block">
-                Admin
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={logout}
-                className="text-gray-500 hover:text-gray-700 flex items-center gap-2 text-sm font-medium px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors"
-              >
-                <LogOut size={16} />
-                <span className="hidden sm:inline">Logout</span>
-              </button>
-              <button
-                onClick={() => setMobileNavOpen(!mobileNavOpen)}
-                className="md:hidden text-gray-500 hover:text-gray-700 p-2 rounded-lg hover:bg-gray-100"
-              >
-                {mobileNavOpen ? <X size={20} /> : <Menu size={20} />}
+              <button type="button" onClick={logout} className={btn.ghost}>
+                <LogOut size={16} aria-hidden="true" /> {admin.logout}
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() => setMenuOpenOn(menuOpen ? null : location.pathname)}
+              aria-expanded={menuOpen}
+              aria-controls="admin-nav-mobile"
+              aria-label={menuOpen ? admin.menuClose : admin.menuOpen}
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-ink hover:bg-tint md:hidden"
+            >
+              {menuOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
+            </button>
           </div>
         </div>
-
-        {mobileNavOpen && (
-          <div className="md:hidden border-t border-gray-200 bg-card">
-            <div className="px-4 py-3 space-y-1">
-              {navItems.map((item) => {
-                const isActive = item.exact
-                  ? location.pathname === item.to
-                  : location.pathname === item.to || location.pathname.startsWith(item.to + '/')
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setMobileNavOpen(false)}
-                    className={`flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                      isActive
-                        ? 'bg-primary text-white'
-                        : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900'
-                    }`}
-                  >
-                    <item.icon size={18} />
-                    {item.label}
-                  </Link>
-                )
-              })}
+        {menuOpen && (
+          <nav
+            id="admin-nav-mobile"
+            aria-label={admin.menuLabel}
+            className="border-t border-line bg-white px-4 py-3 md:hidden"
+          >
+            {nav}
+            <div className="mt-2 flex gap-2 border-t border-line pt-2">
+              <Link to="/" target="_blank" className={`${btn.ghost} flex-1`}>
+                {admin.viewSite} <ExternalLink size={16} aria-hidden="true" />
+              </Link>
+              <button type="button" onClick={logout} className={`${btn.ghost} flex-1`}>
+                <LogOut size={16} aria-hidden="true" /> {admin.logout}
+              </button>
             </div>
-          </div>
+          </nav>
         )}
-      </nav>
+      </header>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div className="flex flex-col md:flex-row gap-6">
-          <aside className="hidden md:block md:w-48 flex-shrink-0">
-            <nav className="space-y-1">
-              {navItems.map((item) => {
-                const isActive = item.exact
-                  ? location.pathname === item.to
-                  : location.pathname === item.to || location.pathname.startsWith(item.to + '/')
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-semibold transition-all duration-200 ${
-                      isActive
-                        ? 'bg-primary text-white shadow-sm'
-                        : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900'
-                    }`}
-                  >
-                    <item.icon size={18} />
-                    {item.label}
-                  </Link>
-                )
-              })}
-            </nav>
-          </aside>
-
-          <main className="flex-1 min-w-0">
-            <Outlet />
-          </main>
-        </div>
+      <div className="mx-auto flex max-w-7xl gap-8 px-4 py-6 sm:px-6 lg:px-8">
+        <aside className="hidden w-52 shrink-0 md:block">
+          <nav aria-label={admin.menuLabel} className="sticky top-24">
+            <Link to="/admin/events/new" className={`${btn.primary} mb-4 w-full`}>
+              <Plus size={18} aria-hidden="true" /> {admin.newEvent}
+            </Link>
+            {nav}
+          </nav>
+        </aside>
+        <main id="main" className="min-w-0 flex-1">
+          <Outlet />
+        </main>
       </div>
     </div>
   )

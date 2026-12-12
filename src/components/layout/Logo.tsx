@@ -1,5 +1,10 @@
-import { useState, useEffect } from 'react'
-import { supabase, getSupabaseImageUrl } from '../../lib/supabase'
+/**
+ * Logo — Citravel's logo from site settings (uploaded in admin),
+ * with a text wordmark while it loads or if it is missing.
+ */
+import { useState } from 'react'
+import { publicImageUrl } from '../../lib/supabase'
+import { useSiteSettings } from '../../hooks/useSiteSettings'
 
 interface LogoProps {
   className?: string
@@ -7,34 +12,23 @@ interface LogoProps {
 }
 
 export default function Logo({ className = '', white = false }: LogoProps) {
-  const [logoUrl, setLogoUrl] = useState<string | null>(null)
+  const { logo_url } = useSiteSettings()
+  const [failed, setFailed] = useState(false)
 
-  useEffect(() => {
-    const fetchLogo = async () => {
-      const { data } = await supabase
-        .from('site_settings')
-        .select('value')
-        .eq('key', 'logo_url')
-        .single()
-      if (data?.value) setLogoUrl(data.value)
-    }
-    fetchLogo()
-  }, [])
-
-  if (logoUrl) {
+  if (logo_url && !failed) {
     return (
       <img
-        src={getSupabaseImageUrl(logoUrl)}
-        alt="Citravel Logo"
+        src={publicImageUrl(logo_url)}
+        alt="Citravel"
+        width={120}
+        height={40}
         className={`object-contain ${className}`}
-        onError={() => setLogoUrl(null)}
+        onError={() => setFailed(true)}
       />
     )
   }
 
   return (
-    <span className={`text-2xl font-extrabold tracking-tight ${white ? 'text-white' : 'text-primary'}`}>
-      Citra<span className={white ? 'text-white/80' : 'text-gray-400'}>vel</span>
-    </span>
+    <span className={`text-2xl font-extrabold tracking-tight ${white ? 'text-white' : 'text-primary'}`}>Citravel</span>
   )
 }

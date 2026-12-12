@@ -1,107 +1,109 @@
-import { useEvents } from '../../hooks/useEvents'
-import HeroSection from '../../components/public/HeroSection'
-import EventCard from '../../components/public/EventCard'
+/**
+ * Home — headline, the nearest trip as a featured ticket, the next trips
+ * as ticket rows, how to join, and a few past trips.
+ * Upcoming/past is decided by event dates (lib/events.ts).
+ */
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { usePublicEvents } from '../../hooks/usePublicEvents'
+import FeaturedEvent from '../../components/public/FeaturedEvent'
+import EventCard from '../../components/public/EventCard'
+import PastEventTile from '../../components/public/PastEventTile'
+import HowToJoin from '../../components/public/HowToJoin'
+import { BlockSkeleton, CardSkeleton } from '../../components/public/Skeleton'
+import { MapPin, CalendarDays, Tag } from 'lucide-react'
+import { site } from '../../content/site'
+import { formatRupiah, minPrice } from '../../lib/events'
+import { usePageMeta } from '../../hooks/usePageMeta'
+
+const NEXT_COUNT = 3
+const PAST_COUNT = 4
 
 export default function Home() {
-  const { events: upcomingEvents, loading: loadingUpcoming } = useEvents('open')
-  const { events: pastEvents, loading: loadingPast } = useEvents('past')
+  const { upcoming, past, loading } = usePublicEvents()
+  usePageMeta()
+  const [nearest, ...rest] = upcoming
+  const next = rest.slice(0, NEXT_COUNT)
+  const allRoutes = upcoming.flatMap((e) => e.event_routes ?? [])
+  const cityTotal = new Set(allRoutes.map((r) => r.city.trim().toLowerCase()).filter(Boolean)).size
+  const lowest = minPrice(allRoutes)
+  const facts = [
+    cityTotal > 0 && { icon: MapPin, text: site.home.citiesChip(cityTotal) },
+    upcoming.length > 0 && { icon: CalendarDays, text: site.home.tripsChip(upcoming.length) },
+    lowest !== undefined && { icon: Tag, text: site.home.priceChip(formatRupiah(lowest)) },
+  ].filter(Boolean) as { icon: typeof MapPin; text: string }[]
 
   return (
-    <div>
-      <HeroSection events={upcomingEvents} />
-
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="flex items-end justify-between mb-6">
-          <div>
-            <span className="text-accent text-xs font-semibold uppercase tracking-wider">Don&apos;t Miss Out</span>
-            <h2 className="text-2xl md:text-3xl font-extrabold text-gray-900 mt-0.5">Upcoming Events</h2>
-          </div>
-          <Link
-            to="/events"
-            className="hidden sm:inline-flex items-center gap-1.5 text-primary font-semibold text-sm hover:text-primary-light transition-colors"
-          >
-            View all <ArrowRight size={14} />
-          </Link>
-        </div>
-        {loadingUpcoming ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="bg-gray-100 rounded-xl h-72 animate-pulse" />
-            ))}
-          </div>
-        ) : upcomingEvents.length === 0 ? (
-          <div className="text-center py-12 bg-surface rounded-xl">
-            <p className="text-gray-400 text-lg">No upcoming events at the moment.</p>
-            <p className="text-gray-400 text-sm mt-1">Check back soon for new adventures!</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {upcomingEvents.slice(0, 3).map((event) => (
-              <EventCard key={event.id} event={event} />
-            ))}
-          </div>
-        )}
-        <div className="sm:hidden mt-4 text-center">
-          <Link
-            to="/events"
-            className="inline-flex items-center gap-1.5 text-primary font-semibold text-sm"
-          >
-            View all events <ArrowRight size={14} />
-          </Link>
-        </div>
+    <div className="mx-auto max-w-6xl px-5 md:px-8">
+      <section className="pb-2 pt-8 md:pt-[52px]">
+        <h1 className="text-[clamp(22px,6.3vw,30px)] font-extrabold leading-[1.15] text-primary md:text-[52px] md:leading-[1.1]">
+          <span className="block whitespace-nowrap">{site.home.titleLead}</span>
+          <span className="block text-accent-dark">{site.home.titleAccent}</span>
+        </h1>
+        <p className="sr-only">{site.home.intro}</p>
+        <ul className="mt-4 flex min-h-8 flex-wrap gap-1.5 md:gap-2" aria-label={site.home.factsLabel}>
+          {facts.map(({ icon: Icon, text }) => (
+            <li key={text} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-[13px] font-semibold text-ink md:px-3.5 md:text-sm">
+              <Icon size={14} className="text-primary" aria-hidden="true" />
+              {text}
+            </li>
+          ))}
+        </ul>
       </section>
 
-      {pastEvents.length > 0 && (
-        <section className="bg-surface py-12">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-end justify-between mb-6">
-              <div>
-                <span className="text-accent text-xs font-semibold uppercase tracking-wider">Our Journey</span>
-                <h2 className="text-2xl md:text-3xl font-extrabold text-gray-900 mt-0.5">Past Events</h2>
-              </div>
-              <Link
-                to="/past-events"
-                className="hidden sm:inline-flex items-center gap-1.5 text-primary font-semibold text-sm hover:text-primary-light transition-colors"
-              >
-                View all <ArrowRight size={14} />
-              </Link>
-            </div>
-            {loadingPast ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="bg-gray-200 rounded-xl h-72 animate-pulse" />
-                ))}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {pastEvents.slice(0, 3).map((event) => (
-                  <EventCard key={event.id} event={event} />
+      <section aria-labelledby="upcoming" className="py-5 md:py-8">
+        <h2 id="upcoming" className="sr-only">
+          {site.home.upcomingHeading}
+        </h2>
+        {loading ? (
+          <div className="flex flex-col gap-5">
+            <BlockSkeleton ratio="16 / 7" />
+            <CardSkeleton count={NEXT_COUNT} />
+          </div>
+        ) : !nearest ? (
+          <p className="rounded-2xl border border-line bg-white p-6 text-muted">{site.home.noUpcoming}</p>
+        ) : (
+          <div className="flex flex-col gap-5 md:gap-6">
+            <FeaturedEvent event={nearest} />
+            {next.length > 0 && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 md:gap-5">
+                {next.map((e) => (
+                  <EventCard key={e.id} event={e} />
                 ))}
               </div>
             )}
+            {upcoming.length > 1 + NEXT_COUNT && (
+              <Link
+                to="/events"
+                className="flex h-12 items-center justify-center self-center rounded-2xl border-[1.5px] border-primary px-8 font-bold text-primary hover:bg-tint"
+              >
+                {site.home.allUpcoming}
+              </Link>
+            )}
+          </div>
+        )}
+      </section>
+
+      <div className="py-4 md:py-6">
+        <HowToJoin />
+      </div>
+
+      {past.length > 0 && (
+        <section aria-labelledby="past" className="pb-8 pt-6 md:pb-14 md:pt-8">
+          <div className="mb-4 flex items-end justify-between gap-4 md:mb-5">
+            <h2 id="past" className="text-[22px] font-extrabold text-primary md:text-[28px]">
+              {site.home.pastHeading}
+            </h2>
+            <Link to="/past-events" className="inline-flex min-h-11 items-center font-bold text-primary">
+              {site.home.allPast}
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
+            {past.slice(0, PAST_COUNT).map((e) => (
+              <PastEventTile key={e.id} event={e} />
+            ))}
           </div>
         </section>
       )}
-
-      <section className="bg-primary py-12">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-2xl md:text-3xl font-extrabold text-white mb-3">
-            Ready for Your Next Adventure?
-          </h2>
-          <p className="text-white/60 mb-6 max-w-lg mx-auto">
-            Browse our events and find the perfect trip for you.
-          </p>
-          <Link
-            to="/events"
-            className="inline-flex items-center gap-2 bg-accent text-white px-6 py-3 rounded-full font-bold hover:bg-accent-dark transition-all duration-200 shadow-lg shadow-accent/40"
-          >
-            Explore Events
-            <ArrowRight size={18} />
-          </Link>
-        </div>
-      </section>
     </div>
   )
 }
